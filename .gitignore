@@ -3,6 +3,15 @@
 node_modules/
 dist/
 backups/
+# Android
+.gradle/
+build/
+.kotlin/
+local.properties
+keystore.properties
+*.apk
+apk/
+vorschau/
 *.log
 # Firebase und Signaturschlüssel
 google-services.json

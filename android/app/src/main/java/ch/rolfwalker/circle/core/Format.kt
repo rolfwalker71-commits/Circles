@@ -1,0 +1,31 @@
+package ch.rolfwalker.circle.core
+
+import java.time.Instant
+import java.time.OffsetDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+object Format {
+    private val time = DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT)
+    private val dateTime = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm", Locale.ROOT)
+
+    fun parse(iso: String): Instant = OffsetDateTime.parse(iso).toInstant()
+
+    /** "gerade eben", "vor 12 min", "18:30" (today) or "03.12.2026 18:30". */
+    fun ago(at: Instant, now: Instant = Instant.now(), zone: ZoneId = ZoneId.systemDefault()): String {
+        val minutes = (now.epochSecond - at.epochSecond) / 60
+        val local = at.atZone(zone)
+        return when {
+            minutes < 2 -> "gerade eben"
+            minutes < 60 -> "vor $minutes min"
+            local.toLocalDate() == now.atZone(zone).toLocalDate() -> time.format(local)
+            else -> dateTime.format(local)
+        }
+    }
+
+    fun dateTime(at: Instant, zone: ZoneId = ZoneId.systemDefault()): String = dateTime.format(at.atZone(zone))
+
+    fun initials(name: String): String =
+        name.trim().split(Regex("\\s+")).take(2).mapNotNull { it.firstOrNull()?.uppercase() }.joinToString("")
+}

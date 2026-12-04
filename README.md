@@ -2,7 +2,16 @@
 
 Standort-App für die Familie mit eigenem Server. Konzept: [KONZEPT.md](KONZEPT.md)
 
-Stand: Server für Etappe 1. Die Android-App folgt.
+Stand: Etappe 1 (Server und Android-App).
+
+## Android-App
+
+Ordner `android/`, ab Android 10. Beitritt per QR-Code, Ortung im Hintergrund, Live-Karte mit vier Kartenstilen
+(OpenFreeMap und swisstopo), Akkustand, Einrichtungshilfe.
+
+```bash
+cd android && ./gradlew assembleDebug testDebugUnitTest   # Java 21, Android-SDK
+```
 
 ## Installation
 
