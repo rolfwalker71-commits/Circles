@@ -16,5 +16,6 @@ vorschau/
 # Firebase und Signaturschlüssel
 google-services.json
 *service-account*.json
+*firebase-adminsdk*.json
 *.jks
 *.keystore
