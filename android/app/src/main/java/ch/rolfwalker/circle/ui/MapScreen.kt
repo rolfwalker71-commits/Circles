@@ -1,6 +1,11 @@
 package ch.rolfwalker.circle.ui
 
 import android.content.ActivityNotFoundException
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.outlined.NotificationsNone
+import ch.rolfwalker.circle.notify.Notifier
+import ch.rolfwalker.circle.notify.Push
+import ch.rolfwalker.circle.tracking.TrackingService
 import android.content.Context
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.heightIn
@@ -110,6 +115,7 @@ fun MapScreen(account: Account, onSetup: () -> Unit, onProfile: () -> Unit) {
     var focus by remember { mutableStateOf<Focus?>(null) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var editing by remember { mutableStateOf<Place?>(null) }
+    var subscribing by remember { mutableStateOf<Place?>(null) }
     // Messages from the live connection and from this screen; both trigger a reload.
     val messages = remember { Channel<LiveMessage>(Channel.UNLIMITED) }
     var menu by remember { mutableStateOf(false) }
@@ -123,6 +129,8 @@ fun MapScreen(account: Account, onSetup: () -> Unit, onProfile: () -> Unit) {
     var tick by remember { mutableIntStateOf(0) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
 
+    androidx.compose.runtime.LaunchedEffect(account) { Push.register(context.circle, null) }
+
     // While visible: load the circle, listen for live updates and reload every minute as a fallback.
     androidx.compose.runtime.LaunchedEffect(account) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -131,8 +139,15 @@ fun MapScreen(account: Account, onSetup: () -> Unit, onProfile: () -> Unit) {
             try {
                 while (true) {
                     try {
-                        state = Api.circle(account)
+                        val loaded = Api.circle(account)
+                        state = loaded
                         error = null
+                        // A pause may have been started or ended on another device.
+                        val until = Format.millis(loaded.members.firstOrNull { it.id == loaded.me }?.pausedUntil)
+                        if (until != context.circle.session.pausedUntil) {
+                            context.circle.session.pausedUntil = until
+                            TrackingService.running?.refresh()
+                        }
                     } catch (e: ApiException) {
                         if (e.status == 401) {
                             Tracking.stop(context)
@@ -166,10 +181,15 @@ fun MapScreen(account: Account, onSetup: () -> Unit, onProfile: () -> Unit) {
                             }
                         })
                     }
+                    Notifier.sync(context.circle)
                     tick++
                     withTimeoutOrNull(60_000) {
                         while (true) {
                             val message = messages.receive()
+                            if (message.type == "events") {
+                                Notifier.sync(context.circle)
+                                continue
+                            }
                             val position = message.position
                             // "members" means that people were added or removed: reload.
                             if (message.type != "position" || position == null) break
@@ -232,6 +252,10 @@ fun MapScreen(account: Account, onSetup: () -> Unit, onProfile: () -> Unit) {
             }
             LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(vertical = 8.dp)) {
                 if (tab == 0) {
+                    item {
+                        val until = Format.millis(members.firstOrNull { it.id == account.memberId }?.pausedUntil)
+                        ActionRow(account, until) { messages.trySend(LiveMessage("members")) }
+                    }
                     items(members, key = { "m${it.id}" }) { member ->
                         MemberRow(member, places, member.id == account.memberId, tick) {
                             member.position?.let { show(it.lat, it.lon) }
@@ -241,7 +265,14 @@ fun MapScreen(account: Account, onSetup: () -> Unit, onProfile: () -> Unit) {
                     item { EmptyPlaces(addPlace) }
                 } else {
                     items(places, key = { "p${it.id}" }) { place ->
-                        PlaceRow(place, members, onClick = { show(place.lat, place.lon) }, onEdit = { editing = place })
+                        PlaceRow(
+                            place,
+                            members,
+                            subscribed = state?.subscriptions.orEmpty().any { it.placeId == place.id },
+                            onClick = { show(place.lat, place.lon) },
+                            onNotify = { subscribing = place },
+                            onEdit = { editing = place },
+                        )
                     }
                 }
             }
@@ -296,6 +327,12 @@ fun MapScreen(account: Account, onSetup: () -> Unit, onProfile: () -> Unit) {
         }
     }
 
+    subscribing?.let { place ->
+        SubscriptionDialog(account, place, members.filter { it.id != account.memberId }, state?.subscriptions.orEmpty()) { saved ->
+            subscribing = null
+            if (saved) messages.trySend(LiveMessage("places"))
+        }
+    }
     if (menu) MenuDialog(account, onSetup = { menu = false; onSetup() }, onProfile = { menu = false; onProfile() }) { menu = false }
     if (inviting) InviteDialog(account) { inviting = false }
 }
@@ -330,7 +367,11 @@ private fun MemberRow(member: Member, places: List<Place>, me: Boolean, tick: In
     val context = LocalContext.current
     val position = member.position
     val (headline, details) = remember(member, places, tick) {
-        if (position == null) {
+        val paused = Format.millis(member.pausedUntil).takeIf { it > System.currentTimeMillis() }
+        if (paused != null) {
+            "Pausiert bis ${Format.clock(Instant.ofEpochMilli(paused))}" to
+                position?.let { "Letzter Standort ${Format.ago(Format.parse(it.time), Instant.now())}" }
+        } else if (position == null) {
             "Noch kein Standort" to null
         } else {
             val at = placeAt(position, places)?.name
@@ -373,7 +414,14 @@ private fun navigate(context: Context, lat: Double, lon: Double, label: String) 
 }
 
 @Composable
-private fun PlaceRow(place: Place, members: List<Member>, onClick: () -> Unit, onEdit: () -> Unit) {
+private fun PlaceRow(
+    place: Place,
+    members: List<Member>,
+    subscribed: Boolean,
+    onClick: () -> Unit,
+    onNotify: () -> Unit,
+    onEdit: () -> Unit,
+) {
     val context = LocalContext.current
     val there = members.filter { m -> m.position?.let { placeAt(it, listOf(place)) } != null }
     ListItem(
@@ -390,6 +438,13 @@ private fun PlaceRow(place: Place, members: List<Member>, onClick: () -> Unit, o
         },
         trailingContent = {
             Row {
+                IconButton(onClick = onNotify) {
+                    Icon(
+                        if (subscribed) Icons.Default.Notifications else Icons.Outlined.NotificationsNone,
+                        "Meldungen für ${place.name}",
+                        tint = if (subscribed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 IconButton(onClick = { navigate(context, place.lat, place.lon, place.name) }) {
                     Icon(Icons.Default.Directions, "Route nach ${place.name}")
                 }
@@ -427,6 +482,7 @@ private fun MenuDialog(account: Account, onSetup: () -> Unit, onProfile: () -> U
                     Text("Server: ${Uri.parse(account.server).host}")
                     Text("Zuletzt übertragen: " + if (last == 0L) "noch nie" else Format.dateTime(Instant.ofEpochMilli(last)))
                     Text("Wartende Positionen: ${context.circle.queue.size()}")
+                    Text(if (Push.available(context)) "Meldungen: sofort (Push)" else "Meldungen: verzögert, Push nicht eingerichtet")
                     Text("Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
                     TextButton(onClick = onProfile) { Text("Mein Bild ändern") }
                     TextButton(onClick = onSetup) { Text("Einrichtung und Berechtigungen") }

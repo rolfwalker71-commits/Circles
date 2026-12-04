@@ -24,6 +24,15 @@ object Format {
         }
     }
 
+    /** Epoch milliseconds of a server time, 0 for none. */
+    fun millis(iso: String?): Long = iso?.let { parse(it).toEpochMilli() } ?: 0
+
+    /** A point in time as "18:30" (today) or "05.12.2026 08:00". */
+    fun clock(at: Instant, now: Instant = Instant.now(), zone: ZoneId = ZoneId.systemDefault()): String {
+        val local = at.atZone(zone)
+        return if (local.toLocalDate() == now.atZone(zone).toLocalDate()) time.format(local) else dateTime.format(local)
+    }
+
     fun dateTime(at: Instant, zone: ZoneId = ZoneId.systemDefault()): String = dateTime.format(at.atZone(zone))
 
     fun initials(name: String): String =

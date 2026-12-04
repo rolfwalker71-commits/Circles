@@ -6,6 +6,10 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
+// Push needs the Firebase file of this app (not in the repository). Without it the app builds and
+// works, notifications then arrive with a delay.
+if (file("google-services.json").exists()) apply(plugin = "com.google.gms.google-services")
+
 val keystoreProps = Properties().apply {
     val f = rootProject.file("keystore.properties")
     if (f.exists()) f.inputStream().use { load(it) }
@@ -21,8 +25,8 @@ android {
         applicationId = "ch.rolfwalker.circle"
         minSdk = 29
         targetSdk = 36
-        versionCode = 2026120403
-        versionName = "0.2.1"
+        versionCode = 2026120404
+        versionName = "0.3"
         // All target phones (Samsung, Oppo) are 64-bit ARM; keeps the map library small.
         ndk { abiFilters += "arm64-v8a" }
     }
@@ -79,5 +83,7 @@ dependencies {
     implementation("com.google.android.gms:play-services-location:21.4.0")
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
     implementation("org.maplibre.gl:android-sdk:13.8.0")
+    implementation(platform("com.google.firebase:firebase-bom:35.2.0"))
+    implementation("com.google.firebase:firebase-messaging")
     testImplementation("junit:junit:4.13.2")
 }

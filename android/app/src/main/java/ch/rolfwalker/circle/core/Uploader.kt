@@ -17,7 +17,7 @@ object Uploader {
             val (last, batch) = app.queue.peek()
             if (batch.isEmpty()) break
             try {
-                Api.send(account, batch)
+                app.session.pausedUntil = Format.millis(Api.send(account, batch))
             } catch (e: ApiException) {
                 if (e.status == 401) {
                     app.session.clear()

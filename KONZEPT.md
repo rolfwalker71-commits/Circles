@@ -37,6 +37,22 @@ ein Kreis in der Oberfläche, Verlauf 30 Tage, APK über GitHub-Release, Repo pr
 - **Akkuwarnung:** Meldung an den Kreis bei tiefem Akkustand.
 - **Navigation:** Position in der Karten-App öffnen.
 
+### Ankunftszeit (vorgemerkt, noch nicht umsetzen)
+
+Stand 04.12.2026. Nur wenn jemand bewusst sagt, dass er dorthin navigiert.
+
+- **Routingdienst (entschieden):** OpenRouteService. Kostenloser API-Schlüssel, auf dem Server in `.env`
+  als `ORS_API_KEY`. Ohne Live-Verkehr; Start und Ziel gehen an den Dienst.
+- **Ziel wählen (Vorschlag, noch nicht bestätigt):** Favorit mit «Ich fahre dorthin», oder Ziel aus Google Maps
+  an Circle teilen. Die geplante Route und Googles Ankunftszeit lassen sich nach heutigem Wissen nicht übernehmen.
+  Das Linkformat zuerst mit einem echten geteilten Link prüfen.
+- **Anzeige (Vorschlag):** Der Kreis sieht «Unterwegs nach …, Ankunft ca. hh:mm», laufend aktualisiert,
+  Ende bei Ankunft oder Abbruch.
+- **Verworfen im Vorschlag:** Navigations-Mitteilung von Google Maps mitlesen (Zugriff auf alle Mitteilungen,
+  störanfällig).
+
+**Etappe 2 umgesetzt** (04.12.2026): Meldungen, SOS, Check-in, Akkuwarnung, Pause.
+
 ## 3. Widgets
 
 | Widget | Inhalt | Etappe |

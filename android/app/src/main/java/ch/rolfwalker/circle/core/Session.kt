@@ -16,6 +16,18 @@ class Session(context: Context) {
         get() = prefs.getLong("lastUpload", 0)
         set(value) = prefs.edit().putLong("lastUpload", value).apply()
 
+    /** End of the pause in epoch milliseconds, 0 if there is none. */
+    var pausedUntil: Long
+        get() = prefs.getLong("pausedUntil", 0)
+        set(value) = prefs.edit().putLong("pausedUntil", value).apply()
+
+    val paused: Boolean get() = pausedUntil > System.currentTimeMillis()
+
+    /** Newest event already shown as a notification. */
+    var lastEventId: Int
+        get() = prefs.getInt("lastEventId", 0)
+        set(value) = prefs.edit().putInt("lastEventId", value).apply()
+
     private fun load(): Account? {
         val token = prefs.getString("token", null) ?: return null
         return Account(prefs.getString("server", "")!!, token, prefs.getInt("memberId", 0), prefs.getString("role", "member")!!)

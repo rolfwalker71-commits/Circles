@@ -62,6 +62,39 @@ const migrations: string[] = [
     radius int NOT NULL
   );
   `,
+  `
+  ALTER TABLE member ADD COLUMN paused_since timestamptz, ADD COLUMN paused_until timestamptz,
+    ADD COLUMN battery_alerted boolean NOT NULL DEFAULT false;
+  ALTER TABLE device ADD COLUMN push_token text;
+  CREATE TABLE subscription (
+    member_id int NOT NULL REFERENCES member ON DELETE CASCADE,
+    place_id int NOT NULL REFERENCES place ON DELETE CASCADE,
+    watched_id int NOT NULL REFERENCES member ON DELETE CASCADE,
+    arrival boolean NOT NULL,
+    departure boolean NOT NULL,
+    PRIMARY KEY (member_id, place_id, watched_id)
+  );
+  CREATE TABLE presence (
+    member_id int NOT NULL REFERENCES member ON DELETE CASCADE,
+    place_id int NOT NULL REFERENCES place ON DELETE CASCADE,
+    PRIMARY KEY (member_id, place_id)
+  );
+  CREATE TABLE event (
+    id serial PRIMARY KEY,
+    circle_id int NOT NULL REFERENCES circle ON DELETE CASCADE,
+    member_id int NOT NULL REFERENCES member ON DELETE CASCADE,
+    kind text NOT NULL,
+    place_id int REFERENCES place ON DELETE SET NULL,
+    place_name text,
+    battery smallint,
+    created_at timestamptz NOT NULL DEFAULT now()
+  );
+  CREATE TABLE event_recipient (
+    event_id int NOT NULL REFERENCES event ON DELETE CASCADE,
+    member_id int NOT NULL REFERENCES member ON DELETE CASCADE,
+    PRIMARY KEY (event_id, member_id)
+  );
+  `,
 ];
 
 export async function migrate(circleName: string): Promise<void> {
@@ -87,5 +120,6 @@ export async function migrate(circleName: string): Promise<void> {
 
 export async function deleteExpired(retentionDays: number): Promise<void> {
   await pool.query("DELETE FROM position WHERE recorded_at < now() - make_interval(days => $1)", [retentionDays]);
+  await pool.query("DELETE FROM event WHERE created_at < now() - make_interval(days => $1)", [retentionDays]);
   await pool.query("DELETE FROM invite WHERE expires_at < now() - interval '7 days'");
 }

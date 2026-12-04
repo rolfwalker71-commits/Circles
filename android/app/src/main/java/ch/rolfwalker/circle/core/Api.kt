@@ -58,8 +58,38 @@ object Api {
     suspend fun circle(account: Account): CircleState =
         json.decodeFromString(call("${account.server}/api/circle", account.token))
 
-    suspend fun send(account: Account, positions: List<Position>) {
-        call("${account.server}/api/positions", account.token, json.encodeToString(PositionsBody(positions)))
+    @Serializable private data class PositionsResult(val pausedUntil: String? = null)
+    @Serializable private data class EventsResult(val events: List<Event>)
+    @Serializable private data class WatchEntry(val memberId: Int, val arrival: Boolean, val departure: Boolean)
+    @Serializable private data class WatchBody(val watch: List<WatchEntry>)
+
+    /** Returns the end of a running pause, if there is one. */
+    suspend fun send(account: Account, positions: List<Position>): String? = json.decodeFromString<PositionsResult>(
+        call("${account.server}/api/positions", account.token, json.encodeToString(PositionsBody(positions))),
+    ).pausedUntil
+
+    suspend fun events(account: Account, after: Int): List<Event> =
+        json.decodeFromString<EventsResult>(call("${account.server}/api/events?after=$after", account.token)).events
+
+    /** [kind] is "sos" or "checkin". */
+    suspend fun report(account: Account, kind: String) {
+        call("${account.server}/api/events", account.token, JsonObject(mapOf("kind" to JsonPrimitive(kind))).toString())
+    }
+
+    /** 0 minutes ends the pause. Returns the end of the pause. */
+    suspend fun pause(account: Account, minutes: Int): String? {
+        val body = JsonObject(mapOf("minutes" to JsonPrimitive(minutes))).toString()
+        return json.decodeFromString<PositionsResult>(call("${account.server}/api/me/pause", account.token, body, "PUT")).pausedUntil
+    }
+
+    suspend fun subscribe(account: Account, placeId: Int, watch: List<Subscription>) {
+        val body = json.encodeToString(WatchBody(watch.map { WatchEntry(it.memberId, it.arrival, it.departure) }))
+        call("${account.server}/api/places/$placeId/subscriptions", account.token, body, "PUT")
+    }
+
+    suspend fun setPushToken(account: Account, token: String) {
+        val body = JsonObject(mapOf("token" to JsonPrimitive(token))).toString()
+        call("${account.server}/api/me/push", account.token, body, "PUT")
     }
 
     suspend fun invite(account: Account, name: String, role: String): Invite =

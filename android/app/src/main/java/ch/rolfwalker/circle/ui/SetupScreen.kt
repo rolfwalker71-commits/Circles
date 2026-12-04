@@ -87,7 +87,7 @@ fun SetupScreen(onDone: () -> Unit) {
             ) { request.launch(arrayOf(Manifest.permission.ACTIVITY_RECOGNITION)) }
             if (Build.VERSION.SDK_INT >= 33) {
                 Step(
-                    "4. Mitteilungen", "Zeigt an, dass dein Standort geteilt wird.",
+                    "4. Mitteilungen", "Für SOS, Ankunft und Abfahrt, und um zu zeigen, dass dein Standort geteilt wird.",
                     Tracking.granted(context, Manifest.permission.POST_NOTIFICATIONS), "Erlauben",
                 ) { request.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS)) }
             }

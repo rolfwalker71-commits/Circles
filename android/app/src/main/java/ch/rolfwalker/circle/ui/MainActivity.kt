@@ -41,7 +41,16 @@ class MainActivity : ComponentActivity() {
                             prefs.edit().putBoolean("onboarded", true).apply()
                             onboarded = true
                         }
-                        current == null -> JoinScreen(link.value, onConsumed = { link.value = null }) {
+                        current == null -> JoinScreen(
+                            link.value,
+                            // An opened invitation also ends the onboarding; otherwise it would return
+                            // as soon as the link is used up and swallow the question to join.
+                            onConsumed = {
+                                prefs.edit().putBoolean("onboarded", true).apply()
+                                onboarded = true
+                                link.value = null
+                            },
+                        ) {
                             prefs.edit().putBoolean("onboarded", true).putBoolean("profilePending", true).apply()
                             onboarded = true
                             profilePending = true

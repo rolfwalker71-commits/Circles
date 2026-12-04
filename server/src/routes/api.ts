@@ -2,10 +2,12 @@ import type { FastifyInstance } from "fastify";
 import { hashSecret, newSecret, requireDevice } from "../auth.js";
 import type { Config } from "../config.js";
 import { pool } from "../db.js";
+import { otherMembers } from "../events.js";
+import { checkBattery, checkPlaces } from "../geofence.js";
 import { createInvite, inviteBody, type InviteRequest } from "../invites.js";
 import { addClient, broadcast } from "../live.js";
 import { listMembers } from "../members.js";
-import { listPlaces } from "../places.js";
+import { listPlaces, listSubscriptions } from "../places.js";
 
 interface Position {
   time: string;
@@ -106,6 +108,7 @@ export function apiRoutes(config: Config) {
         retentionDays: config.retentionDays,
         members: members.map(({ devices, ...member }) => member),
         places: await listPlaces(circleId),
+        subscriptions: await listSubscriptions(memberId),
       };
     });
 
@@ -148,8 +151,13 @@ export function apiRoutes(config: Config) {
         const now = Date.now();
         const oldest = now - config.retentionDays * 86_400_000;
         // Zu alte oder in der Zukunft liegende Werte verwerfen, damit die App sie nicht endlos wiederholt.
+        const pause = (
+          await pool.query("SELECT paused_since AS since, paused_until AS until FROM member WHERE id = $1", [memberId])
+        ).rows[0];
         const valid = request.body.positions.filter((p) => {
           const time = Date.parse(p.time);
+          // Nothing recorded during a pause is kept; older, still queued positions are.
+          if (pause.since && time >= pause.since.getTime() && time < pause.until.getTime()) return false;
           return time >= oldest && time <= now + 5 * 60_000;
         });
         let stored = 0;
@@ -179,7 +187,14 @@ export function apiRoutes(config: Config) {
             position: { time, lat, lon, accuracy, speed, battery, charging },
           });
         }
-        return { received: request.body.positions.length, stored };
+        // Positions delivered long after the fact must not raise alarms.
+        if (newest && now - Date.parse(newest.time) < 15 * 60_000) {
+          await checkPlaces(circleId, memberId, newest);
+          await checkBattery(circleId, memberId, newest, await otherMembers(circleId, memberId));
+        }
+        // Tells the app about a pause started on another device of the same person.
+        const paused = pause.until && pause.until.getTime() > now ? { pausedUntil: pause.until } : {};
+        return { received: request.body.positions.length, stored, ...paused };
       },
     );
 

@@ -36,6 +36,9 @@ services:
       CIRCLE_NAME: ${CIRCLE_NAME:-Familie}
       RETENTION_DAYS: ${RETENTION_DAYS:-30}
       INVITE_HOURS: ${INVITE_HOURS:-24}
+    # Für Push: Dienstkonto-Schlüssel von Firebase als ./secrets/firebase.json ablegen (lesbar, chmod 644).
+    volumes:
+      - ./secrets:/secrets:ro
 
   # Täglicher Datenbank-Abzug; Abzüge älter als 14 Tage werden entfernt.
   backup:

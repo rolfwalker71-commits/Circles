@@ -12,6 +12,7 @@ import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.location.Location
 import android.os.BatteryManager
+import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.util.Log
@@ -19,6 +20,8 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import ch.rolfwalker.circle.R
 import ch.rolfwalker.circle.circle
+import ch.rolfwalker.circle.core.Format
+import ch.rolfwalker.circle.notify.Notifier
 import ch.rolfwalker.circle.core.Position
 import ch.rolfwalker.circle.core.Uploader
 import ch.rolfwalker.circle.ui.MainActivity
@@ -48,7 +51,7 @@ class TrackingService : Service() {
         override fun onLocationResult(result: LocationResult) {
             result.locations.forEach(::record)
             request()
-            scope.launch { if (!Uploader.flush(circle)) stopSelf() }
+            deliver()
         }
     }
 
@@ -77,12 +80,32 @@ class TrackingService : Service() {
         val fresh = running == null
         if (fresh) watchActivity()
         running = this
-        request()
+        refresh()
         if (fresh) locateNow()
         return START_STICKY
     }
 
+    private val handler = Handler(Looper.getMainLooper())
+    private val resume = Runnable { refresh() }
+    private var wasPaused = false
+
+    /** Applies the pause state: no location updates while paused, and on again by itself afterwards. */
+    fun refresh() {
+        handler.removeCallbacks(resume)
+        val session = circle.session
+        val paused = session.paused
+        getSystemService(NotificationManager::class.java).notify(1, notification())
+        request()
+        if (paused) {
+            handler.postDelayed(resume, session.pausedUntil - System.currentTimeMillis() + 1000)
+        } else if (wasPaused) {
+            locateNow()
+        }
+        wasPaused = paused
+    }
+
     override fun onDestroy() {
+        handler.removeCallbacks(resume)
         running = null
         locations.removeLocationUpdates(callback)
         if (Tracking.granted(this, Manifest.permission.ACTIVITY_RECOGNITION)) removeActivityUpdates()
@@ -95,22 +118,42 @@ class TrackingService : Service() {
         request()
     }
 
+    private var lastSync = 0L
+
+    /** Uploads what is waiting, and now and then looks for news in case a push did not arrive. */
+    private fun deliver() {
+        scope.launch {
+            if (!Uploader.flush(circle)) {
+                stopSelf()
+            } else if (System.currentTimeMillis() - lastSync > 60_000) {
+                lastSync = System.currentTimeMillis()
+                Notifier.sync(circle)
+            }
+        }
+    }
+
     /**
      * Asks for one accurate fix right away. A phone lying still only gets coarse, infrequent updates,
      * so without this the others would see nothing for minutes after joining or restarting.
      */
     @SuppressLint("MissingPermission")
     private fun locateNow() {
+        if (circle.session.paused) return
         locations.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null).addOnSuccessListener { location ->
             if (location == null || running !== this) return@addOnSuccessListener
             record(location)
-            scope.launch { if (!Uploader.flush(circle)) stopSelf() }
+            deliver()
         }
     }
 
     /** (Re)configures the location updates whenever the motion state changes. */
     @SuppressLint("MissingPermission")
     private fun request() {
+        if (circle.session.paused) {
+            locations.removeLocationUpdates(callback)
+            requestedMoving = null
+            return
+        }
         val moving = detector.moving
         if (moving == requestedMoving) return
         requestedMoving = moving
@@ -123,7 +166,7 @@ class TrackingService : Service() {
     }
 
     private fun record(location: Location) {
-        if (!location.hasAccuracy() || location.accuracy > 1000) return
+        if (circle.session.paused || !location.hasAccuracy() || location.accuracy > 1000) return
         val speed = if (location.hasSpeed()) location.speed.coerceAtLeast(0f) else null
         detector.onFix(Fix(location.time, location.latitude, location.longitude, location.accuracy, speed))
         val battery = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
@@ -163,7 +206,13 @@ class TrackingService : Service() {
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         return NotificationCompat.Builder(this, "tracking")
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("Circle teilt deinen Standort")
+            .setContentTitle(
+                if (circle.session.paused) {
+                    "Standortfreigabe pausiert bis ${Format.clock(Instant.ofEpochMilli(circle.session.pausedUntil))}"
+                } else {
+                    "Circle teilt deinen Standort"
+                },
+            )
             .setContentIntent(open)
             .setOngoing(true)
             .build()

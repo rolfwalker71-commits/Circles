@@ -44,6 +44,14 @@
             android:exported="false"
             android:foregroundServiceType="location" />
 
+        <service
+            android:name=".notify.PushService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+
         <receiver
             android:name=".tracking.ActivityReceiver"
             android:exported="false" />

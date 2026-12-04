@@ -13,11 +13,15 @@ const admin = { authorization: `Basic ${Buffer.from(`admin:${config.adminPasswor
 const bearer = (token) => ({ authorization: `Bearer ${token}` });
 let app;
 let base;
+const pushed = [];
 
 before(async () => {
   await migrate(config.circleName);
   await migrate(config.circleName); // zweiter Start darf nichts ändern
-  app = await buildApp(config);
+  app = await buildApp(config, async (tokens) => {
+    pushed.push(...tokens);
+    return tokens.filter((t) => t === "tot");
+  });
   base = await app.listen({ port: 0, host: "127.0.0.1" });
 });
 
@@ -120,6 +124,50 @@ test("Avatar und Favoriten", async () => {
   assert.deepEqual(circle.places.map((p) => [p.name, p.radius]), [["Büro", 300]]);
   assert.equal((await call("DELETE", `/api/places/${id}`, bearer(eva.token))).statusCode, 204);
   assert.equal((await call("DELETE", `/api/places/${id}`, bearer(eva.token))).statusCode, 404);
+});
+
+test("Ankunft, Abfahrt, SOS, Akku, Pause", async () => {
+  const finn = await join("Finn");
+  const gina = await join("Gina");
+  const place = (await call("POST", "/api/places", bearer(finn.token), { name: "Schule", icon: "school", lat: 46.95, lon: 7.44 })).json();
+  const watch = { watch: [{ memberId: gina.memberId, arrival: true, departure: true }, { memberId: finn.memberId, arrival: true, departure: true }] };
+  assert.equal((await call("PUT", `/api/places/${place.id}/subscriptions`, bearer(finn.token), watch)).statusCode, 204);
+  const circle = (await call("GET", "/api/circle", bearer(finn.token))).json();
+  assert.deepEqual(circle.subscriptions.map((s) => s.memberId), [gina.memberId], "nie sich selbst");
+  assert.equal((await call("PUT", "/api/me/push", bearer(finn.token), { token: "finns-handy" })).statusCode, 204);
+
+  let offset = -100;
+  const at = (lat, extra = {}) =>
+    call("POST", "/api/positions", bearer(gina.token), { positions: [{ ...position(offset++), lat, lon: 7.44, ...extra }] });
+  const events = async (after = 0) => (await call("GET", `/api/events?after=${after}`, bearer(finn.token))).json().events;
+
+  await at(46.96); // weit weg
+  await at(46.95); // angekommen
+  await at(46.9516, { accuracy: 60 }); // 180 m, ungenau: kein Weggehen
+  await at(46.96); // weg
+  await at(46.96, { battery: 10 });
+  await at(46.96, { battery: 9 }); // nur eine Warnung
+  let list = await events();
+  assert.deepEqual(list.map((e) => e.kind), ["arrival", "departure", "battery"]);
+  assert.equal(list[0].placeName, "Schule");
+  assert.equal(list[0].memberName, "Gina");
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  assert.ok(pushed.includes("finns-handy"));
+  assert.deepEqual((await call("GET", "/api/events", bearer(gina.token))).json().events, []);
+
+  assert.equal((await call("POST", "/api/events", bearer(gina.token), { kind: "sos" })).statusCode, 201);
+  assert.equal((await call("POST", "/api/events", bearer(gina.token), { kind: "arrival" })).statusCode, 400);
+  list = await events(list.at(-1).id);
+  assert.deepEqual(list.map((e) => e.kind), ["sos"]);
+
+  const paused = (await call("PUT", "/api/me/pause", bearer(gina.token), { minutes: 60 })).json();
+  assert.ok(paused.pausedUntil);
+  const during = (await call("POST", "/api/positions", bearer(gina.token), { positions: [position(5)] })).json();
+  assert.equal(during.stored, 0);
+  assert.ok(during.pausedUntil);
+  const seen = (await call("GET", "/api/circle", bearer(finn.token))).json().members.find((m) => m.id === gina.memberId);
+  assert.ok(seen.pausedUntil);
+  assert.equal((await call("PUT", "/api/me/pause", bearer(gina.token), { minutes: 0 })).json().pausedUntil, null);
 });
 
 test("Anfragebegrenzung beim Beitritt", async () => {

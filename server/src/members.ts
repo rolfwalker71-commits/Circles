@@ -3,6 +3,7 @@ import { pool } from "./db.js";
 export async function listMembers(circleId: number) {
   const { rows } = await pool.query(
     `SELECT m.id, m.name, m.role, m.avatar,
+       CASE WHEN m.paused_until > now() THEN m.paused_until END AS "pausedUntil",
        (SELECT max(last_seen_at) FROM device WHERE member_id = m.id) AS "lastSeenAt",
        (SELECT coalesce(json_agg(json_build_object('id', id, 'model', model, 'lastSeenAt', last_seen_at) ORDER BY id), '[]')
           FROM device WHERE member_id = m.id) AS devices,

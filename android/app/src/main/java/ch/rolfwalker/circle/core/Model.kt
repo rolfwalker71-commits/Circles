@@ -21,6 +21,7 @@ data class Member(
     val avatar: String? = null,
     val lastSeenAt: String? = null,
     val position: Position? = null,
+    val pausedUntil: String? = null,
 )
 
 @Serializable
@@ -40,6 +41,22 @@ data class CircleState(
     val retentionDays: Int,
     val members: List<Member>,
     val places: List<Place> = emptyList(),
+    val subscriptions: List<Subscription> = emptyList(),
+)
+
+/** What this person wants to be told about: [memberId] arriving at or leaving [placeId]. */
+@Serializable
+data class Subscription(val placeId: Int = 0, val memberId: Int, val arrival: Boolean, val departure: Boolean)
+
+@Serializable
+data class Event(
+    val id: Int,
+    val kind: String,
+    val memberId: Int,
+    val memberName: String,
+    val placeName: String? = null,
+    val battery: Int? = null,
+    val time: String,
 )
 
 @Serializable

@@ -2,7 +2,7 @@
 
 Standort-App für die Familie mit eigenem Server. Konzept: [KONZEPT.md](KONZEPT.md)
 
-Stand: Etappe 1 (Server und Android-App), dazu Profilbilder und Favoriten.
+Stand: Etappen 1 und 2 (Karte, Profilbilder, Favoriten, Meldungen, SOS, Check-in, Pause).
 
 ## Android-App
 
@@ -45,6 +45,21 @@ Port 5454 nicht direkt ins Internet weiterleiten: Der Server erwartet genau eine
 | `INVITE_HOURS` | `24` | Gültigkeit einer Einladung in Stunden |
 | `TAG` | `latest` | Image-Version |
 
+## Meldungen und Push (Firebase)
+
+Ankunft und Abfahrt bei Favoriten (pro Person wählbar), SOS, «Angekommen», Akkuwarnung bei 15 % und Pause.
+Ohne Firebase funktionieren die Meldungen auch, kommen aber verzögert an (beim nächsten Senden der Position,
+spätestens etwa nach 15 min). Für sofortige Meldungen:
+
+1. In der Firebase-Konsole eine Android-App mit dem Paket `ch.rolfwalker.circle` anlegen,
+   `google-services.json` herunterladen und unter `android/app/` ablegen, dann die App neu bauen.
+2. Im selben Projekt unter *Projekteinstellungen → Dienstkonten* einen privaten Schlüssel erzeugen.
+3. Auf dem Docker-Host neben der `docker-compose.yml` als `secrets/firebase.json` ablegen
+   (`chmod 755 secrets && chmod 644 secrets/firebase.json`), dann `docker compose up -d --force-recreate server`.
+4. Im Log steht «Push über Firebase ist eingerichtet».
+
+In der `.env` ist dafür nichts einzutragen. Die Push-Nachricht enthält weder Namen noch Positionen.
+
 ## Verwaltung
 
 `https://circles.rolfwalker.ch/admin`, Benutzer `admin`, Passwort aus `ADMIN_PASSWORD`.
@@ -70,12 +85,17 @@ docker compose start server
 | `GET /api/health` | keine | Zustand |
 | `POST /api/join` | Einladungscode | `{code, model}` → `{token, memberId, role}` |
 | `GET /api/circle` | `Bearer` | Mitglieder mit letzter Position, Favoriten |
+| `GET /api/events?after=` | `Bearer` | Meldungen an mich (letzte 24 h) |
+| `POST /api/events` | `Bearer` | `{kind}`: `sos` oder `checkin` |
+| `PUT /api/me/pause` | `Bearer` | `{minutes}` (0 beendet, höchstens 1440) |
+| `PUT /api/me/push` | `Bearer` | `{token}` für Firebase |
+| `PUT /api/places/:id/subscriptions` | `Bearer` | `{watch: [{memberId, arrival, departure}]}` |
 | `PUT /api/me` | `Bearer` | `{avatar}`: `f1`–`f9`, `m1`–`m9` oder `null` |
 | `POST /api/places` | `Bearer` | `{name, icon, lat, lon, radius?}` (Radius 50–2000 m) |
 | `PUT`, `DELETE /api/places/:id` | `Bearer` | Favorit ändern oder löschen |
 | `POST /api/positions` | `Bearer` | `{positions: [{time, lat, lon, accuracy, speed?, battery?, charging?}]}` |
 | `POST /api/invites` | `Bearer`, Verwalter | `{name, role?}` oder `{memberId}` |
-| `GET /api/ws` (WebSocket) | `Bearer` | Meldungen `position`, `members` und `places` |
+| `GET /api/ws` (WebSocket) | `Bearer` | Meldungen `position`, `members`, `places` und `events` |
 
 ## Entwicklung
 

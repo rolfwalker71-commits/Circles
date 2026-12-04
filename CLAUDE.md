@@ -17,4 +17,6 @@ Standort-App für die Familie (Android, später Galaxy Watch) mit eigenem Server
   `scripts/make-icon.swift` (bei Icon-Änderungen mit dem Vektor-Icon nachziehen), sie liegt nicht im Repo.
 - Vor jedem Release die **verkleinerte** Release-APK im Emulator prüfen, inklusive «QR-Code scannen»
   (R8 kann Bibliotheken zerlegen, die im Debug-Build laufen; Regeln in `android/app/proguard-rules.pro`).
+- Push: `android/app/google-services.json` (App `ch.rolfwalker.circle`) und auf dem Server `secrets/firebase.json`,
+  beide nie committen. Ohne sie läuft alles, Meldungen kommen verzögert.
 - Installation auf dem Host macht Rolf selbst (docker-compose.yml, .env).

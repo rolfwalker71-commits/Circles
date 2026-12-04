@@ -8,6 +8,8 @@ import ch.rolfwalker.circle.core.placeAt
 import ch.rolfwalker.circle.tracking.Fix
 import ch.rolfwalker.circle.tracking.MotionDetector
 import java.time.ZoneId
+import ch.rolfwalker.circle.core.Event
+import ch.rolfwalker.circle.core.eventTitle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -62,5 +64,14 @@ class LogicTest {
         val position = Position("2026-12-04T20:00:00Z", 47.3707, 8.54, 10f)
         assertEquals(office, placeAt(position, listOf(home, office)))
         assertNull(placeAt(position.copy(lat = 47.4), listOf(home, office)))
+    }
+
+    @Test
+    fun eventTitles() {
+        val base = Event(1, "arrival", 2, "Anna", "Arbeit", null, "2026-12-04T07:00:00Z")
+        assertEquals("Anna ist bei «Arbeit» angekommen", eventTitle(base))
+        assertEquals("Anna ist gut angekommen", eventTitle(base.copy(kind = "checkin", placeName = null)))
+        assertEquals("Akku von Anna ist fast leer (12 %)", eventTitle(base.copy(kind = "battery", battery = 12)))
+        assertEquals("SOS von Anna", eventTitle(base.copy(kind = "sos")))
     }
 }
