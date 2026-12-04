@@ -50,7 +50,9 @@ class MainActivity : ComponentActivity() {
                     var editingProfile by rememberSaveable { mutableStateOf(false) }
                     var setupDone by rememberSaveable { mutableStateOf(Tracking.hasLocation(this)) }
                     var showSetup by rememberSaveable { mutableStateOf(false) }
+                    var showSettings by rememberSaveable { mutableStateOf(false) }
                     val current = account
+                    if (current == null) showSettings = false
                     // Pages with text and buttons keep a readable width on large screens; the map uses it all.
                     val narrow: @Composable (@Composable () -> Unit) -> Unit = { content ->
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -97,10 +99,19 @@ class MainActivity : ComponentActivity() {
                                 Tracking.start(this)
                             } }
                         }
+                        // A tapped notification goes to the map even from here.
+                        showSettings && spot.value == null -> {
+                            BackHandler { showSettings = false }
+                            narrow { SettingsScreen(
+                                current,
+                                onSetup = { showSetup = true },
+                                onProfile = { editingProfile = true },
+                                onBack = { showSettings = false },
+                            ) }
+                        }
                         else -> MapScreen(
                             current,
-                            onSetup = { showSetup = true },
-                            onProfile = { editingProfile = true },
+                            onSettings = { showSettings = true },
                             spot = spot.value,
                             onSpotClosed = { spot.value = null },
                         )

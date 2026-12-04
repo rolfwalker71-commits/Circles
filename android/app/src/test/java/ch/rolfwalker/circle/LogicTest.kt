@@ -27,6 +27,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import ch.rolfwalker.circle.core.parseRelease
+import ch.rolfwalker.circle.core.wanted
 
 class LogicTest {
     @Test
@@ -133,5 +135,27 @@ class LogicTest {
         assertEquals(null, distanceText(me, WatchPerson(2, "Beat")))
         assertEquals("jetzt", shortAge(1_000_000, 1_060_000))
         assertEquals("3 h", shortAge(0, 3 * 3_600_000 + 5))
+    }
+
+    @Test
+    fun latestRelease() {
+        fun asset(name: String, host: String = "github.com") =
+            """{"name":"$name","browser_download_url":"https://$host/x/$name","size":5,"state":"uploaded"}"""
+        val release = parseRelease("""{"tag_name":"t","assets":[${asset("circle-uhr-0.7-2026120408.apk")},${asset("circle-0.7-2026120408.apk")},${asset("icon.png")}]}""")!!
+        assertEquals("0.7", release.name)
+        assertEquals(2026120408L, release.code)
+        assertEquals(5L, release.size)
+        assertNull(parseRelease("""{"assets":[${asset("circle-uhr-0.7-2026120408.apk")}]}"""))
+        assertNull(parseRelease("""{"assets":[${asset("circle-0.7-2026120408.apk", "example.org")}]}"""))
+        assertNull(parseRelease("""{"message":"Not Found"}"""))
+    }
+
+    @Test
+    fun noticeSwitches() {
+        assertTrue(wanted("arrival", emptySet()))
+        assertFalse(wanted("arrival", setOf("arrival")))
+        assertTrue(wanted("departure", setOf("arrival")))
+        // An alarm gets through even if something odd is stored.
+        assertTrue(wanted("sos", setOf("sos")))
     }
 }

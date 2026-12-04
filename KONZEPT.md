@@ -172,6 +172,6 @@ Zusätzlich braucht es den DNS-Eintrag für `circles.rolfwalker.ch`.
 - Welche Handy- und Uhrenmodelle genau, mit welcher Version?
 - Prozessorarchitektur des Docker-Hosts (Annahme: `linux/amd64`)
 - Kartenkacheln: freier Anbieter oder selbst gehostet?
-- App-Updates: Bei privatem Repo können die Handys das Release nicht ohne Anmeldung laden.
-  Möglich wäre, die APK über den Circle-Server auszuliefern.
+- App-Updates (erledigt, 04.12.2026): Das Repo ist öffentlich, die App lädt neue Versionen in den
+  Einstellungen direkt aus den GitHub-Releases.
 - Eigenes Firebase-Projekt für Circle (Vorschlag) statt Mitbenutzung jenes von Wetter V2

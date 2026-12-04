@@ -91,7 +91,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
-import ch.rolfwalker.circle.BuildConfig
 import ch.rolfwalker.circle.circle
 import ch.rolfwalker.circle.core.Account
 import ch.rolfwalker.circle.core.Api
@@ -118,8 +117,7 @@ import okhttp3.WebSocketListener
 @Composable
 fun MapScreen(
     account: Account,
-    onSetup: () -> Unit,
-    onProfile: () -> Unit,
+    onSettings: () -> Unit,
     spot: Spot? = null,
     onSpotClosed: () -> Unit = {},
 ) {
@@ -135,7 +133,6 @@ fun MapScreen(
     var history by rememberSaveable { mutableStateOf<Int?>(null) }
     // Messages from the live connection and from this screen; both trigger a reload.
     val messages = remember { Channel<LiveMessage>(Channel.UNLIMITED) }
-    var menu by remember { mutableStateOf(false) }
     var inviting by remember { mutableStateOf(false) }
     var mapStyle by remember { mutableStateOf(MapStyle.load(context)) }
     val choose: (MapStyle) -> Unit = {
@@ -363,7 +360,7 @@ fun MapScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 StyleButton(mapStyle, choose)
-                SmallFloatingActionButton(onClick = { menu = true }, containerColor = MaterialTheme.colorScheme.surface) {
+                SmallFloatingActionButton(onClick = onSettings, containerColor = MaterialTheme.colorScheme.surface) {
                     Icon(Icons.Default.Settings, "Einstellungen")
                 }
             }
@@ -395,7 +392,6 @@ fun MapScreen(
             if (saved) messages.trySend(LiveMessage("places"))
         }
     }
-    if (menu) MenuDialog(account, onSetup = { menu = false; onSetup() }, onProfile = { menu = false; onProfile() }) { menu = false }
     if (inviting) InviteDialog(account) { inviting = false }
 }
 
@@ -553,44 +549,6 @@ private fun EmptyPlaces(onAdd: () -> Unit) {
         Text("Speichere Zuhause oder die Arbeit, dann siehst du, wer dort ist.")
         Button(onClick = onAdd) { Text("Ersten Favoriten anlegen") }
     }
-}
-
-@Composable
-private fun MenuDialog(account: Account, onSetup: () -> Unit, onProfile: () -> Unit, onClose: () -> Unit) {
-    val context = LocalContext.current
-    var confirmLeave by remember { mutableStateOf(false) }
-    val last = context.circle.session.lastUpload
-    AlertDialog(
-        onDismissRequest = onClose,
-        title = { Text(if (confirmLeave) "Wirklich abmelden?" else "Circle") },
-        text = {
-            if (confirmLeave) {
-                Text("Die Ortung endet. Dein Verlauf bleibt auf dem Server, bis der Verwalter dich entfernt. Zum Wiederbeitreten braucht es eine neue Einladung.")
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Server: ${Uri.parse(account.server).host}")
-                    Text("Zuletzt übertragen: " + if (last == 0L) "noch nie" else Format.dateTime(Instant.ofEpochMilli(last)))
-                    Text("Wartende Positionen: ${context.circle.queue.size()}")
-                    Text(if (Push.available(context)) "Meldungen: sofort (Push)" else "Meldungen: verzögert, Push nicht eingerichtet")
-                    Text("Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
-                    TextButton(onClick = onProfile) { Text("Mein Bild ändern") }
-                    TextButton(onClick = onSetup) { Text("Einrichtung und Berechtigungen") }
-                    TextButton(onClick = { confirmLeave = true }) { Text("Abmelden") }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                if (confirmLeave) {
-                    Tracking.stop(context)
-                    context.circle.queue.clear()
-                    context.circle.session.clear()
-                }
-                onClose()
-            }) { Text(if (confirmLeave) "Abmelden" else "Schliessen") }
-        },
-        dismissButton = { if (confirmLeave) TextButton(onClick = onClose) { Text("Abbrechen") } },
-    )
 }
 
 @Composable

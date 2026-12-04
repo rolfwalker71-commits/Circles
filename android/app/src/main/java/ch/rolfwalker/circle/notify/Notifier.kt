@@ -20,6 +20,8 @@ import ch.rolfwalker.circle.R
 import ch.rolfwalker.circle.core.Api
 import ch.rolfwalker.circle.core.Event
 import ch.rolfwalker.circle.core.Format
+import ch.rolfwalker.circle.core.NoticeKind
+import ch.rolfwalker.circle.core.wanted
 import ch.rolfwalker.circle.core.eventTitle
 import ch.rolfwalker.circle.tracking.Tracking
 import ch.rolfwalker.circle.ui.MainActivity
@@ -43,6 +45,20 @@ object Notifier {
         events.takeLast(3).forEach { addPicture(app, it) }
     }
 
+    /** One Android channel per kind, so that sound and display can be set for each of them. */
+    fun createChannels(context: Context) {
+        val manager = context.getSystemService(NotificationManager::class.java)
+        // The single channel of earlier versions.
+        manager.deleteNotificationChannel("events")
+        manager.createNotificationChannel(
+            NotificationChannel("sos", "SOS", NotificationManager.IMPORTANCE_HIGH).apply { enableVibration(true) },
+        )
+        NoticeKind.entries.forEach {
+            manager.createNotificationChannel(NotificationChannel(it.kind, it.label, NotificationManager.IMPORTANCE_DEFAULT))
+        }
+        manager.createNotificationChannel(NotificationChannel("other", "Sonstiges", NotificationManager.IMPORTANCE_DEFAULT))
+    }
+
     private suspend fun addPicture(context: Context, event: Event) {
         val lat = event.lat ?: return
         val lon = event.lon ?: return
@@ -62,16 +78,10 @@ object Notifier {
     private fun show(context: Context, event: Event, picture: Bitmap?) {
         val manager = NotificationManagerCompat.from(context)
         val allowed = android.os.Build.VERSION.SDK_INT < 33 || Tracking.granted(context, Manifest.permission.POST_NOTIFICATIONS)
-        if (!allowed) return
+        if (!allowed || !wanted(event.kind, Choices.off(context))) return
         val sos = event.kind == "sos"
-        val channel = if (sos) "sos" else "events"
-        context.getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(
-                channel,
-                if (sos) "SOS" else "Ankunft, Abfahrt und Akku",
-                if (sos) NotificationManager.IMPORTANCE_HIGH else NotificationManager.IMPORTANCE_DEFAULT,
-            ).apply { if (sos) enableVibration(true) },
-        )
+        createChannels(context)
+        val channel = if (sos) "sos" else NoticeKind.entries.firstOrNull { it.kind == event.kind }?.kind ?: "other"
         val at = Format.parse(event.time)
         val lat = event.lat
         val lon = event.lon

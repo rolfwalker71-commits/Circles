@@ -64,6 +64,20 @@ Die App holt die Meldung beim eigenen Server, zeigt sie sofort und ergänzt kurz
 mit dem Bild der Person. Antippen öffnet Circle an dieser Stelle, «In Karten öffnen» die Karten-App. Beim
 «Angekommen» während einer Pause wird kein Ort mitgeschickt, bei SOS immer.
 
+### Meldungen ein- und ausschalten
+
+Unter **Einstellungen → Meldungen** schaltet jede Person auf ihrem Handy Ankunft, Abfahrt, «Angekommen» und
+«Akku fast leer» ein oder aus. SOS bleibt immer an. «Ton und Anzeige in Android» öffnet die Android-Einstellungen,
+dort lässt sich jede Art einzeln stumm schalten oder anders vertonen.
+
+## App-Update
+
+Unter **Einstellungen → App-Update** sucht «Nach Updates suchen» das neuste Release auf GitHub, lädt die APK und
+übergibt sie Android zum Installieren. Beim ersten Mal muss man Circle das Installieren erlauben; Google Play
+Protect kann zusätzlich eine Prüfung vorschlagen. Android installiert nur APKs mit derselben Signatur, die
+Anmeldung bleibt erhalten. GitHub sieht dabei die IP-Adresse des Handys; geprüft wird nur auf Knopfdruck.
+Die Uhren-App wird so nicht aktualisiert.
+
 ## Verlauf, Ortung auf Abruf, Aktualität
 
 Person antippen: **Verlauf** zeigt pro Tag Wege und Aufenthalte (so lange wie `RETENTION_DAYS`), **Jetzt orten**
