@@ -12,4 +12,7 @@ Standort-App für die Familie (Android, später Galaxy Watch) mit eigenem Server
 - Emulator-Test: Debug-Build darf `http://10.0.2.2` verwenden; vorhandenes AVD mit `-read-only` starten.
 - Release: `sh android/scripts/build-apk.sh <versionCode>` → `apk/`. Schlüssel `android/circle-release.jks` und
   `keystore.properties` nur lokal (nie committen, Rolf sichert sie).
+- **Jeder Push auf GitHub bekommt ein Release mit APK und `icon.png`** (Vorgabe Rolf): nach dem Push
+  `sh android/scripts/release.sh`. Vorher `versionCode` erhöhen und committen. `icon.png` erzeugt
+  `scripts/make-icon.swift` (bei Icon-Änderungen mit dem Vektor-Icon nachziehen), sie liegt nicht im Repo.
 - Installation auf dem Host macht Rolf selbst (docker-compose.yml, .env).
