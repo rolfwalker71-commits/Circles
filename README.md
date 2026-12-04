@@ -80,6 +80,19 @@ Sie werden bei Meldungen per Push, während der eigenen Bewegung höchstens einm
 Strasse und Ort ermittelt das Handy mit dem Adressdienst von Android (Google); dabei gehen die angezeigten
 Koordinaten an diesen Dienst. Die Kartenbilder lädt es beim gewählten Kartenanbieter.
 
+## Galaxy Watch (noch auf keiner Uhr erprobt)
+
+`circle-uhr-<Version>.apk` aus dem Release: Mitglieder mit Ort, Entfernung und Alter, «Angekommen», SOS mit
+5 s Abbruchfrist, Kachel und Komplikation. Die Uhr spricht nur mit dem gekoppelten Handy, dort muss Circle
+(gleiche Version) installiert und angemeldet sein.
+
+Installation ohne Play Store:
+
+1. Uhr: *Einstellungen → Info zur Uhr → Softwareinformationen*, 7-mal auf *Softwareversion* tippen.
+2. Uhr: *Entwickleroptionen → ADB-Debugging* und *Debugging über WLAN* ein, *Neues Gerät koppeln*.
+3. Rechner im selben WLAN: `adb pair <IP>:<Kopplungsport>` (Code von der Uhr), dann `adb connect <IP>:<Port>`
+   und `adb -s <IP>:<Port> install circle-uhr-<Version>.apk`.
+
 ## Verwaltung
 
 `https://circles.rolfwalker.ch/admin`, Benutzer `admin`, Passwort aus `ADMIN_PASSWORD`.

@@ -25,8 +25,8 @@ android {
         applicationId = "ch.rolfwalker.circle"
         minSdk = 29
         targetSdk = 36
-        versionCode = 2026120406
-        versionName = "0.5"
+        versionCode = 2026120407
+        versionName = "0.6"
         // All target phones (Samsung, Oppo) are 64-bit ARM; keeps the map library small.
         ndk { abiFilters += "arm64-v8a" }
     }
@@ -51,6 +51,9 @@ android {
             if (keystoreProps.isNotEmpty()) signingConfig = signingConfigs.getByName("release")
         }
     }
+
+    // Small code shared with the watch app.
+    sourceSets["main"].kotlin.directories.add("../shared")
 
     buildFeatures {
         compose = true
@@ -87,5 +90,6 @@ dependencies {
     implementation("androidx.glance:glance-material3:1.2.0")
     implementation(platform("com.google.firebase:firebase-bom:35.2.0"))
     implementation("com.google.firebase:firebase-messaging")
+    implementation("com.google.android.gms:play-services-wearable:20.0.1")
     testImplementation("junit:junit:4.13.2")
 }

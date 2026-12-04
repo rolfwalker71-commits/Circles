@@ -32,6 +32,7 @@ import ch.rolfwalker.circle.core.Format
 import ch.rolfwalker.circle.ui.MainActivity
 import ch.rolfwalker.circle.ui.darkColors
 import ch.rolfwalker.circle.ui.lightColors
+import ch.rolfwalker.circle.watch.WatchSync
 import java.time.Instant
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -83,10 +84,12 @@ object Widgets {
     suspend fun publish(context: Context, state: CircleState) {
         store(context.circle, state)
         redraw(context)
-        if (inUse(context)) {
+        val watch = WatchSync.connected(context)
+        if (inUse(context) || watch) {
             Addresses.resolve(context, state)
             redraw(context)
         }
+        if (watch) WatchSync.send(context, state)
         // Afterwards: rendering the map takes a moment, the lists should not wait for it.
         if (GlanceAppWidgetManager(context).getGlanceIds(MapWidget::class.java).isNotEmpty() && MiniMap.update(context, state)) {
             // A new time stamp makes the running widget read the new picture.
@@ -98,7 +101,7 @@ object Widgets {
     /** Fetches the circle, but only if somebody looks at it on the home screen. */
     suspend fun refresh(context: Context) {
         val account = context.circle.session.account.value
-        if (account == null || !inUse(context)) return
+        if (account == null || !(inUse(context) || WatchSync.connected(context))) return
         // Offline the widgets keep showing the old state together with its time.
         runCatching { Api.circle(account) }.onSuccess { publish(context, it) }
     }

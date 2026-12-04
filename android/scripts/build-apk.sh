@@ -18,3 +18,6 @@ CODE=$(sed -n 's/.*versionCode = \([0-9]*\).*/\1/p' app/build.gradle.kts)
 mkdir -p ../apk
 cp app/build/outputs/apk/release/app-release.apk "../apk/circle-$NAME-$CODE.apk"
 echo "APK: $(cd ../apk && pwd)/circle-$NAME-$CODE.apk"
+# The watch app: same package, version and signing key as the phone app.
+cp wear/build/outputs/apk/release/wear-release.apk "../apk/circle-uhr-$NAME-$CODE.apk"
+echo "Uhr: $(cd ../apk && pwd)/circle-uhr-$NAME-$CODE.apk"

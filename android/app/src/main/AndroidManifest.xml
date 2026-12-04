@@ -52,6 +52,15 @@
             </intent-filter>
         </service>
 
+        <service
+            android:name=".watch.WatchListener"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.REQUEST_RECEIVED" />
+                <data android:scheme="wear" android:host="*" android:path="/action" />
+            </intent-filter>
+        </service>
+
         <receiver
             android:name=".widget.MapWidgetReceiver"
             android:exported="true"

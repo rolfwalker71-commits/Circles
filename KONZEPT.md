@@ -56,6 +56,9 @@ Stand 04.12.2026. Nur wenn jemand bewusst sagt, dass er dorthin navigiert.
 **Etappen 3 und 4 umgesetzt** (04.12.2026): Verlauf, die vier Widgets (mit Strasse und Ort), Tablet-Ansicht,
 Kartenbild in der Meldung (statt SMS), Ortung auf Abruf, Anzeige der Aktualität.
 
+**Etappe 5 gebaut, noch nicht auf einer Uhr erprobt** (04.12.2026): App, Kachel und Komplikation im Modul
+`android/wear`; die Uhr spricht über das Handy mit dem Server.
+
 ## 3. Widgets
 
 | Widget | Inhalt | Etappe |

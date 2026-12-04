@@ -7,6 +7,8 @@ Standort-App für die Familie (Android, später Galaxy Watch) mit eigenem Server
 - Port 5454, hinter Nginx Proxy Manager (`circles.rolfwalker.ch`).
 - Repo: `rolfwalker71-commits/Circles` (öffentlich), alles auf `main`. Ein Push mit Änderungen unter `server/`
   baut das Image `ghcr.io/rolfwalker71-commits/circles`; pushen nur nach Rückfrage.
+- `android/wear/`: Galaxy-Watch-App (gleiches Paket, Version aus `app/build.gradle.kts`), gemeinsamer Code in
+  `android/shared/`. Noch auf keiner Uhr und in keinem Wear-Emulator erprobt.
 - `android/`: Kotlin, Compose, minSdk 29, Paket `ch.rolfwalker.circle`. `./gradlew assembleDebug testDebugUnitTest`
   mit `JAVA_HOME` auf Java 21. Code-Kommentare und Commit-Messages Englisch.
 - Emulator-Test: Debug-Build darf `http://10.0.2.2` verwenden; vorhandenes AVD mit `-read-only` starten.

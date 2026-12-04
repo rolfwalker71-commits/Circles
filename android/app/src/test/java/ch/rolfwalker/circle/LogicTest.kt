@@ -1,5 +1,8 @@
 package ch.rolfwalker.circle
 
+import ch.rolfwalker.circle.shared.shortAge
+import ch.rolfwalker.circle.shared.distanceText
+import ch.rolfwalker.circle.shared.WatchPerson
 import ch.rolfwalker.circle.core.age
 import ch.rolfwalker.circle.core.freshness
 import ch.rolfwalker.circle.core.Freshness
@@ -120,5 +123,15 @@ class LogicTest {
         assertEquals("vor 7 min", age(now.minusSeconds(420), now))
         assertEquals(Freshness.STALE, freshness(now.minusSeconds(11_100), now))
         assertEquals("vor 3 h 5 min", age(now.minusSeconds(11_100), now))
+    }
+
+    @Test
+    fun watchTexts() {
+        val me = WatchPerson(1, "Anna", lat = 47.3769, lon = 8.5417)
+        assertEquals("2.2 km", distanceText(me, WatchPerson(2, "Beat", lat = 47.3966, lon = 8.5417)))
+        assertEquals("110 m", distanceText(me, WatchPerson(2, "Beat", lat = 47.3779, lon = 8.5417)))
+        assertEquals(null, distanceText(me, WatchPerson(2, "Beat")))
+        assertEquals("jetzt", shortAge(1_000_000, 1_060_000))
+        assertEquals("3 h", shortAge(0, 3 * 3_600_000 + 5))
     }
 }

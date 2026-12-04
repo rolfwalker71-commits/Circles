@@ -14,3 +14,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "Circle"
 include(":app")
+include(":wear")
