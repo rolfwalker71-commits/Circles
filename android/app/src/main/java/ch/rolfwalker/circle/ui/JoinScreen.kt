@@ -29,8 +29,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ch.rolfwalker.circle.BuildConfig
+import ch.rolfwalker.circle.R
 import ch.rolfwalker.circle.circle
 import ch.rolfwalker.circle.core.Account
 import ch.rolfwalker.circle.core.Api
@@ -41,7 +43,7 @@ import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import kotlinx.coroutines.launch
 
 @Composable
-fun JoinScreen(incoming: String?, onConsumed: () -> Unit) {
+fun JoinScreen(incoming: String?, onConsumed: () -> Unit, onJoined: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var text by remember { mutableStateOf("") }
@@ -66,8 +68,9 @@ fun JoinScreen(incoming: String?, onConsumed: () -> Unit) {
             .wrapContentSize(Alignment.TopCenter).widthIn(max = 480.dp).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text("Circle", style = MaterialTheme.typography.headlineLarge)
-        Text("Tritt mit einer Einladung bei. Den QR-Code erstellt der Verwalter eures Kreises.")
+        Illustration(R.drawable.art_welcome)
+        Text("Tritt deinem Kreis bei", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+        Text("Dafür brauchst du eine Einladung. Den QR-Code erstellt der Verwalter eures Kreises.")
         Button(
             onClick = {
                 val options = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()
@@ -105,6 +108,7 @@ fun JoinScreen(incoming: String?, onConsumed: () -> Unit) {
                         runCatching { Api.join(link, "${Build.MANUFACTURER} ${Build.MODEL}".take(80)) }
                             .onSuccess {
                                 context.circle.queue.clear()
+                                onJoined()
                                 context.circle.session.save(Account(link.server, it.token, it.memberId, it.role))
                             }
                             .onFailure { error = "Beitritt fehlgeschlagen: ${it.localizedMessage}" }

@@ -32,9 +32,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import ch.rolfwalker.circle.R
 import ch.rolfwalker.circle.tracking.Tracking
 
 private fun Context.appSettings() = startActivity(
@@ -66,7 +68,8 @@ fun SetupScreen(onDone: () -> Unit) {
             .wrapContentSize(Alignment.TopCenter).widthIn(max = 560.dp).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Einrichtung", style = MaterialTheme.typography.headlineMedium)
+        Illustration(R.drawable.art_setup)
+        Text("Fast fertig", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Text("Damit dein Standort auch bei gesperrtem Bildschirm aktuell bleibt, braucht Circle diese Freigaben.")
 
         revision.let {
@@ -104,7 +107,7 @@ fun SetupScreen(onDone: () -> Unit) {
             }
         }
         Text("Falls eine Abfrage nicht mehr erscheint, erlaube die Berechtigung in der App-Info.")
-        OutlinedButton(onClick = { context.appSettings() }) { Text("App-Info öffnen") }
+        if (vendorHint == null) OutlinedButton(onClick = { context.appSettings() }) { Text("App-Info öffnen") }
         Button(onClick = onDone, enabled = revision >= 0 && Tracking.hasLocation(context), modifier = Modifier.fillMaxWidth()) {
             Text("Fertig")
         }

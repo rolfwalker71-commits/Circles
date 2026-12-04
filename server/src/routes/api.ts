@@ -5,6 +5,7 @@ import { pool } from "../db.js";
 import { createInvite, inviteBody, type InviteRequest } from "../invites.js";
 import { addClient, broadcast } from "../live.js";
 import { listMembers } from "../members.js";
+import { listPlaces } from "../places.js";
 
 interface Position {
   time: string;
@@ -104,8 +105,30 @@ export function apiRoutes(config: Config) {
         me: memberId,
         retentionDays: config.retentionDays,
         members: members.map(({ devices, ...member }) => member),
+        places: await listPlaces(circleId),
       };
     });
+
+    // Own profile: avatar is one of the pictures bundled with the app.
+    app.put<{ Body: { avatar: string | null } }>(
+      "/api/me",
+      {
+        preHandler: requireDevice,
+        schema: {
+          body: {
+            type: "object",
+            required: ["avatar"],
+            properties: { avatar: { type: ["string", "null"], pattern: "^[fm][1-9]$" } },
+          },
+        },
+      },
+      async (request, reply) => {
+        const { memberId, circleId } = request.session;
+        await pool.query("UPDATE member SET avatar = $2 WHERE id = $1", [memberId, request.body.avatar]);
+        broadcast(circleId, { type: "members" });
+        return reply.code(204).send();
+      },
+    );
 
     app.post<{ Body: InviteRequest }>(
       "/api/invites",

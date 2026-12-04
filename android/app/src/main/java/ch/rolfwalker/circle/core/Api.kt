@@ -6,6 +6,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -28,10 +30,17 @@ object Api {
     @Serializable private data class InviteBody(val name: String, val role: String)
     @Serializable private data class ErrorBody(val error: String? = null)
 
-    private suspend fun call(url: String, token: String?, body: String? = null): String = withContext(Dispatchers.IO) {
+    @Serializable private data class PlaceBody(val name: String, val icon: String, val lat: Double, val lon: Double, val radius: Int)
+
+    private suspend fun call(
+        url: String,
+        token: String?,
+        body: String? = null,
+        method: String = if (body == null) "GET" else "POST",
+    ): String = withContext(Dispatchers.IO) {
         val request = Request.Builder().url(url).apply {
             if (token != null) header("Authorization", "Bearer $token")
-            if (body != null) post(body.toRequestBody("application/json".toMediaType()))
+            method(method, body?.toRequestBody("application/json".toMediaType()))
         }.build()
         client.newCall(request).execute().use { response ->
             val text = response.body.string()
@@ -55,6 +64,26 @@ object Api {
 
     suspend fun invite(account: Account, name: String, role: String): Invite =
         json.decodeFromString(call("${account.server}/api/invites", account.token, json.encodeToString(InviteBody(name, role))))
+
+    /** [avatar] null shows the initials. Built by hand because the null must be sent. */
+    suspend fun setAvatar(account: Account, avatar: String?) {
+        val body = JsonObject(mapOf("avatar" to JsonPrimitive(avatar))).toString()
+        call("${account.server}/api/me", account.token, body, "PUT")
+    }
+
+    /** Creates the place (id 0) or changes an existing one. */
+    suspend fun savePlace(account: Account, place: Place) {
+        val body = json.encodeToString(PlaceBody(place.name, place.icon, place.lat, place.lon, place.radius))
+        if (place.id == 0) {
+            call("${account.server}/api/places", account.token, body)
+        } else {
+            call("${account.server}/api/places/${place.id}", account.token, body, "PUT")
+        }
+    }
+
+    suspend fun deletePlace(account: Account, id: Int) {
+        call("${account.server}/api/places/$id", account.token, method = "DELETE")
+    }
 
     fun live(account: Account, listener: WebSocketListener): WebSocket = socketClient.newWebSocket(
         Request.Builder().url("${account.server}/api/ws").header("Authorization", "Bearer ${account.token}").build(),

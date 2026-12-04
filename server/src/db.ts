@@ -49,6 +49,19 @@ const migrations: string[] = [
   );
   CREATE INDEX position_time ON position (recorded_at);
   `,
+  `
+  ALTER TABLE member ADD COLUMN avatar text;
+  CREATE TABLE place (
+    id serial PRIMARY KEY,
+    circle_id int NOT NULL REFERENCES circle ON DELETE CASCADE,
+    created_by int REFERENCES member ON DELETE SET NULL,
+    name text NOT NULL,
+    icon text NOT NULL,
+    lat double precision NOT NULL,
+    lon double precision NOT NULL,
+    radius int NOT NULL
+  );
+  `,
 ];
 
 export async function migrate(circleName: string): Promise<void> {

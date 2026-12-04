@@ -1,23 +1,19 @@
 package ch.rolfwalker.circle.ui
 
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
 import ch.rolfwalker.circle.circle
 import ch.rolfwalker.circle.tracking.Tracking
 
@@ -28,33 +24,48 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         if (savedInstanceState == null) link.value = intent?.dataString
+        val prefs = getSharedPreferences("settings", Context.MODE_PRIVATE)
         setContent {
-            val dark = isSystemInDarkTheme()
-            val context = LocalContext.current
-            val colors = if (android.os.Build.VERSION.SDK_INT >= 31) {
-                if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-            } else {
-                if (dark) darkColorScheme() else lightColorScheme()
-            }
-            MaterialTheme(colorScheme = colors) {
+            CircleTheme {
                 Surface {
                     val account by circle.session.account.collectAsState()
+                    var onboarded by remember { mutableStateOf(prefs.getBoolean("onboarded", false)) }
+                    // Set after joining until the person has chosen a picture or skipped.
+                    var profilePending by remember { mutableStateOf(prefs.getBoolean("profilePending", false)) }
+                    var editingProfile by rememberSaveable { mutableStateOf(false) }
                     var setupDone by rememberSaveable { mutableStateOf(Tracking.hasLocation(this)) }
                     var showSetup by rememberSaveable { mutableStateOf(false) }
                     val current = account
                     when {
-                        current == null -> {
+                        current == null && !onboarded && link.value == null -> Onboarding {
+                            prefs.edit().putBoolean("onboarded", true).apply()
+                            onboarded = true
+                        }
+                        current == null -> JoinScreen(link.value, onConsumed = { link.value = null }) {
+                            prefs.edit().putBoolean("onboarded", true).putBoolean("profilePending", true).apply()
+                            onboarded = true
+                            profilePending = true
                             setupDone = false
-                            JoinScreen(link.value) { link.value = null }
                         }
-                        !setupDone || showSetup -> SetupScreen {
-                            setupDone = true
-                            showSetup = false
-                            // Restart so that newly granted permissions take effect.
-                            Tracking.stop(this)
-                            Tracking.start(this)
+                        profilePending || editingProfile -> {
+                            BackHandler(editingProfile) { editingProfile = false }
+                            AvatarScreen(current) {
+                                prefs.edit().putBoolean("profilePending", false).apply()
+                                profilePending = false
+                                editingProfile = false
+                            }
                         }
-                        else -> MapScreen(current, onSetup = { showSetup = true })
+                        !setupDone || showSetup -> {
+                            BackHandler(showSetup) { showSetup = false }
+                            SetupScreen {
+                                setupDone = true
+                                showSetup = false
+                                // Restart so that newly granted permissions take effect.
+                                Tracking.stop(this)
+                                Tracking.start(this)
+                            }
+                        }
+                        else -> MapScreen(current, onSetup = { showSetup = true }, onProfile = { editingProfile = true })
                     }
                 }
             }

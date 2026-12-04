@@ -28,7 +28,8 @@ ein Kreis in der Oberfläche, Verlauf 30 Tage, APK über GitHub-Release, Repo pr
 - **Beitritt:** Der Verwalter erzeugt eine Einladung als QR-Code (einmal gültig, läuft ab). Keine E-Mail, kein Passwort.
 - **Rollen:** Verwalter und Mitglied.
 - **Live-Karte:** Position, Genauigkeit, Akkustand, Zeit der letzten Meldung, Profilbild oder Initialen.
-- **Orte:** Alle dürfen Orte anlegen. Jede Person wählt selbst, welche Ankunfts- und Abfahrtsmeldungen sie erhält.
+- **Profilbild:** Auswahl aus gezeichneten Männer- und Frauengesichtern (umgesetzt).
+- **Orte (Favoriten, umgesetzt):** Alle dürfen Orte anlegen. Jede Person wählt selbst, welche Ankunfts- und Abfahrtsmeldungen sie erhält.
 - **Verlauf:** Wege und Aufenthalte, automatische Löschung nach 30 Tagen (einstellbar).
 - **Pause:** Jede Person darf pausieren. Die anderen sehen das.
 - **SOS:** Alarm an den Kreis mit 5 s Abbruchfrist. Kein Anruf bei Notrufstellen.

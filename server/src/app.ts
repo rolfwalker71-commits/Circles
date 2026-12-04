@@ -3,6 +3,7 @@ import websocket from "@fastify/websocket";
 import Fastify from "fastify";
 import type { Config } from "./config.js";
 import { pool } from "./db.js";
+import { placeRoutes } from "./places.js";
 import { adminRoutes } from "./routes/admin.js";
 import { apiRoutes } from "./routes/api.js";
 
@@ -34,5 +35,6 @@ export async function buildApp(config: Config) {
 
   await app.register(apiRoutes(config));
   await app.register(adminRoutes(config));
+  await app.register(placeRoutes);
   return app;
 }

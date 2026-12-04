@@ -2,6 +2,9 @@ package ch.rolfwalker.circle
 
 import ch.rolfwalker.circle.core.Format
 import ch.rolfwalker.circle.core.JoinLink
+import ch.rolfwalker.circle.core.Place
+import ch.rolfwalker.circle.core.Position
+import ch.rolfwalker.circle.core.placeAt
 import ch.rolfwalker.circle.tracking.Fix
 import ch.rolfwalker.circle.tracking.MotionDetector
 import java.time.ZoneId
@@ -50,5 +53,14 @@ class LogicTest {
         assertFalse(detector.moving)
         assertFalse(detector.onFix(fix(9, 47.3719)))
         assertTrue(detector.onFix(fix(10, 47.3719, speed = 8f)))
+    }
+
+    @Test
+    fun favouriteAtPosition() {
+        val home = Place(1, "Zuhause", "home", 47.3700, 8.54, 150)
+        val office = Place(2, "Arbeit", "work", 47.3708, 8.54, 150)
+        val position = Position("2026-12-04T20:00:00Z", 47.3707, 8.54, 10f)
+        assertEquals(office, placeAt(position, listOf(home, office)))
+        assertNull(placeAt(position.copy(lat = 47.4), listOf(home, office)))
     }
 }

@@ -74,9 +74,11 @@ class TrackingService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        if (running == null) watchActivity()
+        val fresh = running == null
+        if (fresh) watchActivity()
         running = this
         request()
+        if (fresh) locateNow()
         return START_STICKY
     }
 
@@ -91,6 +93,19 @@ class TrackingService : Service() {
     fun onActivity(still: Boolean) {
         detector.onActivity(still)
         request()
+    }
+
+    /**
+     * Asks for one accurate fix right away. A phone lying still only gets coarse, infrequent updates,
+     * so without this the others would see nothing for minutes after joining or restarting.
+     */
+    @SuppressLint("MissingPermission")
+    private fun locateNow() {
+        locations.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null).addOnSuccessListener { location ->
+            if (location == null || running !== this) return@addOnSuccessListener
+            record(location)
+            scope.launch { if (!Uploader.flush(circle)) stopSelf() }
+        }
     }
 
     /** (Re)configures the location updates whenever the motion state changes. */

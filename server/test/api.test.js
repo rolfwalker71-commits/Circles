@@ -102,6 +102,26 @@ test("Zweites Gerät und Löschfrist", async () => {
   assert.equal(rows[0].n, 0);
 });
 
+test("Avatar und Favoriten", async () => {
+  const eva = await join("Eva");
+  assert.equal((await call("PUT", "/api/me", bearer(eva.token), { avatar: "f3" })).statusCode, 204);
+  assert.equal((await call("PUT", "/api/me", bearer(eva.token), { avatar: "../x" })).statusCode, 400);
+  const office = { name: "Arbeit", icon: "work", lat: 47.4, lon: 8.5 };
+  assert.equal((await call("POST", "/api/places", {}, office)).statusCode, 401);
+  const created = await call("POST", "/api/places", bearer(eva.token), office);
+  assert.equal(created.statusCode, 201);
+  const { id, radius } = created.json();
+  assert.equal(radius, 150);
+  const update = { ...office, name: "Büro", radius: 300 };
+  assert.equal((await call("PUT", `/api/places/${id}`, bearer(eva.token), update)).json().name, "Büro");
+  assert.equal((await call("POST", "/api/places", bearer(eva.token), { ...office, icon: "x" })).statusCode, 400);
+  const circle = (await call("GET", "/api/circle", bearer(eva.token))).json();
+  assert.equal(circle.members.find((m) => m.id === eva.memberId).avatar, "f3");
+  assert.deepEqual(circle.places.map((p) => [p.name, p.radius]), [["Büro", 300]]);
+  assert.equal((await call("DELETE", `/api/places/${id}`, bearer(eva.token))).statusCode, 204);
+  assert.equal((await call("DELETE", `/api/places/${id}`, bearer(eva.token))).statusCode, 404);
+});
+
 test("Anfragebegrenzung beim Beitritt", async () => {
   let status;
   for (let i = 0; i < 11; i++) status = (await call("POST", "/api/join", { "x-forwarded-for": "203.0.113.9" }, { code: "x" })).statusCode;

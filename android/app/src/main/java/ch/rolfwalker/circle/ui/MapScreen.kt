@@ -1,6 +1,37 @@
 package ch.rolfwalker.circle.ui
 
 import android.content.ActivityNotFoundException
+import android.content.Context
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Directions
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.BottomSheetScaffold
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SmallFloatingActionButton
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import ch.rolfwalker.circle.core.Place
+import ch.rolfwalker.circle.core.placeAt
 import android.content.Intent
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -26,7 +57,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
@@ -70,13 +100,18 @@ import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MapScreen(account: Account, onSetup: () -> Unit) {
+fun MapScreen(account: Account, onSetup: () -> Unit, onProfile: () -> Unit) {
     val context = LocalContext.current
     var state by remember { mutableStateOf<CircleState?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var live by remember { mutableStateOf(false) }
-    var focus by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    var focus by remember { mutableStateOf<Focus?>(null) }
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var editing by remember { mutableStateOf<Place?>(null) }
+    // Messages from the live connection and from this screen; both trigger a reload.
+    val messages = remember { Channel<LiveMessage>(Channel.UNLIMITED) }
     var menu by remember { mutableStateOf(false) }
     var inviting by remember { mutableStateOf(false) }
     var mapStyle by remember { mutableStateOf(MapStyle.load(context)) }
@@ -91,7 +126,6 @@ fun MapScreen(account: Account, onSetup: () -> Unit) {
     // While visible: load the circle, listen for live updates and reload every minute as a fallback.
     androidx.compose.runtime.LaunchedEffect(account) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            val messages = Channel<LiveMessage>(Channel.UNLIMITED)
             var socket: WebSocket? = null
             var alive = false
             try {
@@ -158,121 +192,227 @@ fun MapScreen(account: Account, onSetup: () -> Unit) {
     }
 
     val members = state?.members.orEmpty()
+    val places = state?.places.orEmpty()
 
-    BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
-        val wide = maxWidth >= 700.dp
-        val list: @Composable (Modifier) -> Unit = { modifier ->
-            Column(modifier) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(state?.name ?: "Circle", style = MaterialTheme.typography.titleLarge)
-                        Text(
-                            error ?: if (live) "Live" else "Aktualisiert jede Minute",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+    editing?.let { place ->
+        PlaceEditor(account, place, mapStyle) { saved ->
+            editing = null
+            if (saved) messages.trySend(LiveMessage("places"))
+        }
+        return
+    }
+
+    val show: (Double, Double) -> Unit = { lat, lon -> focus = Focus(lat, lon, (focus?.seq ?: 0) + 1) }
+    val addPlace = {
+        // Start where this person is, otherwise in the middle of Switzerland.
+        val here = members.firstOrNull { it.id == account.memberId }?.position
+        editing = Place(name = "", icon = "home", lat = here?.lat ?: 46.8, lon = here?.lon ?: 8.2)
+    }
+    val panel: @Composable (Modifier) -> Unit = { modifier ->
+        Column(modifier) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                SingleChoiceSegmentedButtonRow(Modifier.weight(1f)) {
+                    listOf("Personen", "Favoriten").forEachIndexed { index, label ->
+                        SegmentedButton(
+                            selected = tab == index,
+                            onClick = { tab = index },
+                            shape = SegmentedButtonDefaults.itemShape(index, 2),
+                        ) { Text(label) }
                     }
-                    if (account.role == "admin") TextButton(onClick = { inviting = true }) { Text("Einladen") }
-                    TextButton(onClick = { menu = true }) { Text("Menü") }
                 }
-                LazyColumn {
-                    items(members, key = { it.id }) { member ->
-                        MemberRow(member, member.id == account.memberId, tick) {
-                            focus = member.id to (focus?.second ?: 0) + 1
+                if (tab == 1) {
+                    FilledTonalIconButton(onClick = addPlace) { Icon(Icons.Default.Add, "Favorit hinzufügen") }
+                } else if (account.role == "admin") {
+                    FilledTonalIconButton(onClick = { inviting = true }) { Icon(Icons.Default.PersonAdd, "Person einladen") }
+                }
+            }
+            LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(vertical = 8.dp)) {
+                if (tab == 0) {
+                    items(members, key = { "m${it.id}" }) { member ->
+                        MemberRow(member, places, member.id == account.memberId, tick) {
+                            member.position?.let { show(it.lat, it.lon) }
                         }
                     }
+                } else if (places.isEmpty()) {
+                    item { EmptyPlaces(addPlace) }
+                } else {
+                    items(places, key = { "p${it.id}" }) { place ->
+                        PlaceRow(place, members, onClick = { show(place.lat, place.lon) }, onEdit = { editing = place })
+                    }
                 }
-            }
-        }
-        if (wide) {
-            Row(Modifier.fillMaxSize()) {
-                list(Modifier.width(360.dp).fillMaxHeight())
-                MapWithStyles(members, focus, mapStyle, choose, Modifier.weight(1f).fillMaxHeight())
-            }
-        } else {
-            Column(Modifier.fillMaxSize()) {
-                MapWithStyles(members, focus, mapStyle, choose, Modifier.weight(3f).fillMaxWidth())
-                list(Modifier.weight(2f).fillMaxWidth().padding(top = 8.dp))
             }
         }
     }
-
-    if (menu) MenuDialog(account, onSetup = { menu = false; onSetup() }) { menu = false }
-    if (inviting) InviteDialog(account) { inviting = false }
-}
-
-/** The map with a button in the corner to switch its design. */
-@Composable
-private fun MapWithStyles(
-    members: List<Member>,
-    focus: Pair<Int, Int>?,
-    mapStyle: MapStyle,
-    onStyle: (MapStyle) -> Unit,
-    modifier: Modifier,
-) {
-    var open by remember { mutableStateOf(false) }
-    Box(modifier.clipToBounds()) {
-        CircleMap(members, focus, mapStyle, Modifier.fillMaxSize())
-        Box(Modifier.align(Alignment.TopEnd).padding(8.dp)) {
-            FilledTonalButton(onClick = { open = true }) { Text("Karte") }
-            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                MapStyle.entries.forEach { style ->
-                    DropdownMenuItem(
-                        text = { Text(if (style == mapStyle) "✓ ${style.label}" else style.label) },
-                        onClick = {
-                            open = false
-                            onStyle(style)
-                        },
+    val status = error ?: if (live) "Live" else "Aktualisiert jede Minute"
+    val mapArea: @Composable (Int, Modifier) -> Unit = { inset, modifier ->
+        Box(modifier.clipToBounds()) {
+            CircleMap(members, places, focus, mapStyle, inset, Modifier.fillMaxSize())
+            Surface(
+                Modifier.align(Alignment.TopStart).statusBarsPadding().padding(12.dp),
+                shape = MaterialTheme.shapes.large,
+                shadowElevation = 3.dp,
+            ) {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    Text(state?.name ?: "Circle", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(
+                        status,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
+            Column(
+                Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                StyleButton(mapStyle, choose)
+                SmallFloatingActionButton(onClick = { menu = true }, containerColor = MaterialTheme.colorScheme.surface) {
+                    Icon(Icons.Default.Settings, "Einstellungen")
+                }
+            }
+        }
+    }
+
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        if (maxWidth >= 700.dp) {
+            Row(Modifier.fillMaxSize()) {
+                Surface(Modifier.width(380.dp).fillMaxHeight()) { panel(Modifier.safeDrawingPadding().padding(top = 8.dp)) }
+                mapArea(0, Modifier.weight(1f).fillMaxHeight())
+            }
+        } else {
+            val height = maxHeight
+            val peek = height * 0.38f
+            val inset = with(LocalDensity.current) { peek.roundToPx() }
+            BottomSheetScaffold(
+                sheetPeekHeight = peek,
+                sheetContent = { panel(Modifier.fillMaxWidth().heightIn(max = height * 0.8f).navigationBarsPadding()) },
+                sheetContainerColor = MaterialTheme.colorScheme.surface,
+                sheetShadowElevation = 8.dp,
+            ) { mapArea(inset, Modifier.fillMaxSize()) }
+        }
+    }
+
+    if (menu) MenuDialog(account, onSetup = { menu = false; onSetup() }, onProfile = { menu = false; onProfile() }) { menu = false }
+    if (inviting) InviteDialog(account) { inviting = false }
+}
+
+@Composable
+private fun StyleButton(current: MapStyle, onStyle: (MapStyle) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        SmallFloatingActionButton(onClick = { open = true }, containerColor = MaterialTheme.colorScheme.surface) {
+            Icon(Icons.Default.Layers, "Kartenstil")
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            MapStyle.entries.forEach { style ->
+                DropdownMenuItem(
+                    text = { Text(style.label) },
+                    trailingIcon = { if (style == current) Icon(Icons.Default.Check, "ausgewählt") },
+                    onClick = {
+                        open = false
+                        onStyle(style)
+                    },
+                )
+            }
         }
     }
 }
 
+private val transparentRow
+    @Composable get() = ListItemDefaults.colors(containerColor = Color.Transparent)
+
 @Composable
-private fun MemberRow(member: Member, me: Boolean, tick: Int, onClick: () -> Unit) {
+private fun MemberRow(member: Member, places: List<Place>, me: Boolean, tick: Int, onClick: () -> Unit) {
     val context = LocalContext.current
     val position = member.position
-    val details = remember(member, tick) {
+    val (headline, details) = remember(member, places, tick) {
         if (position == null) {
-            "Noch kein Standort"
+            "Noch kein Standort" to null
         } else {
-            listOfNotNull(
-                Format.ago(Format.parse(position.time), Instant.now()),
-                position.battery?.let { "Akku $it %" + if (position.charging == true) " (lädt)" else "" },
-                position.speed?.takeIf { it > 1.5f }?.let { "${(it * 3.6).toInt()} km/h" },
+            val at = placeAt(position, places)?.name
+            val moving = position.speed?.takeIf { it > 1.5f }?.let { "Unterwegs, ${(it * 3.6).toInt()} km/h" }
+            val ago = Format.ago(Format.parse(position.time), Instant.now())
+            listOfNotNull(at ?: moving, ago).joinToString(" · ") to listOfNotNull(
+                position.battery?.let { "Akku $it %" + if (position.charging == true) ", lädt" else "" },
                 "± ${position.accuracy.toInt()} m",
             ).joinToString(" · ")
         }
     }
     ListItem(
         modifier = Modifier.clickable(onClick = onClick),
-        leadingContent = {
-            Box(
-                Modifier.size(40.dp).background(if (isStale(member)) Color.Gray else Color(memberColor(member.id)), CircleShape),
-                contentAlignment = Alignment.Center,
-            ) { Text(Format.initials(member.name), color = Color.White) }
+        colors = transparentRow,
+        leadingContent = { PersonBadge(member) },
+        headlineContent = { Text(if (me) "${member.name} (du)" else member.name, fontWeight = FontWeight.SemiBold) },
+        supportingContent = {
+            Column {
+                Text(headline, color = MaterialTheme.colorScheme.onSurface)
+                details?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+            }
         },
-        headlineContent = { Text(if (me) "${member.name} (du)" else member.name) },
-        supportingContent = { Text(details) },
         trailingContent = {
             if (!me && position != null) {
-                TextButton(onClick = {
-                    val label = Uri.encode(member.name)
-                    val uri = Uri.parse("geo:${position.lat},${position.lon}?q=${position.lat},${position.lon}($label)")
-                    try {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, uri))
-                    } catch (_: ActivityNotFoundException) {
-                    }
-                }) { Text("Route") }
+                FilledTonalIconButton(onClick = { navigate(context, position.lat, position.lon, member.name) }) {
+                    Icon(Icons.Default.Directions, "Route zu ${member.name}")
+                }
+            }
+        },
+    )
+}
+
+/** Hands the destination to the navigation or map app of the phone. */
+private fun navigate(context: Context, lat: Double, lon: Double, label: String) {
+    val uri = Uri.parse("geo:$lat,$lon?q=$lat,$lon(${Uri.encode(label)})")
+    try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, uri))
+    } catch (_: ActivityNotFoundException) {
+    }
+}
+
+@Composable
+private fun PlaceRow(place: Place, members: List<Member>, onClick: () -> Unit, onEdit: () -> Unit) {
+    val context = LocalContext.current
+    val there = members.filter { m -> m.position?.let { placeAt(it, listOf(place)) } != null }
+    ListItem(
+        modifier = Modifier.clickable(onClick = onClick),
+        colors = transparentRow,
+        leadingContent = {
+            Box(Modifier.size(48.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape), contentAlignment = Alignment.Center) {
+                Icon(painterResource(placeIcon(place.icon)), null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+            }
+        },
+        headlineContent = { Text(place.name, fontWeight = FontWeight.SemiBold) },
+        supportingContent = {
+            Text(if (there.isEmpty()) "Niemand dort" else "Dort: " + there.joinToString { it.name })
+        },
+        trailingContent = {
+            Row {
+                IconButton(onClick = { navigate(context, place.lat, place.lon, place.name) }) {
+                    Icon(Icons.Default.Directions, "Route nach ${place.name}")
+                }
+                IconButton(onClick = onEdit) { Icon(Icons.Default.Edit, "${place.name} bearbeiten") }
             }
         },
     )
 }
 
 @Composable
-private fun MenuDialog(account: Account, onSetup: () -> Unit, onClose: () -> Unit) {
+private fun EmptyPlaces(onAdd: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text("Speichere Zuhause oder die Arbeit, dann siehst du, wer dort ist.")
+        Button(onClick = onAdd) { Text("Ersten Favoriten anlegen") }
+    }
+}
+
+@Composable
+private fun MenuDialog(account: Account, onSetup: () -> Unit, onProfile: () -> Unit, onClose: () -> Unit) {
     val context = LocalContext.current
     var confirmLeave by remember { mutableStateOf(false) }
     val last = context.circle.session.lastUpload
@@ -288,6 +428,7 @@ private fun MenuDialog(account: Account, onSetup: () -> Unit, onClose: () -> Uni
                     Text("Zuletzt übertragen: " + if (last == 0L) "noch nie" else Format.dateTime(Instant.ofEpochMilli(last)))
                     Text("Wartende Positionen: ${context.circle.queue.size()}")
                     Text("Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+                    TextButton(onClick = onProfile) { Text("Mein Bild ändern") }
                     TextButton(onClick = onSetup) { Text("Einrichtung und Berechtigungen") }
                     TextButton(onClick = { confirmLeave = true }) { Text("Abmelden") }
                 }

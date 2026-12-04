@@ -1,9 +1,5 @@
 package ch.rolfwalker.circle.ui
 
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Paint
-import android.graphics.Typeface
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -18,9 +14,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import ch.rolfwalker.circle.core.Format
 import ch.rolfwalker.circle.core.Member
-import java.time.Instant
+import ch.rolfwalker.circle.core.Place
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
@@ -37,46 +32,18 @@ import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.Point
 
-private val colors = intArrayOf(0xFF1F6F5C.toInt(), 0xFF3559A8.toInt(), 0xFF9C3D6B.toInt(), 0xFFB5651D.toInt(), 0xFF5E4B8B.toInt())
+/** Where to move the camera; [seq] makes a repeated tap on the same target count again. */
+data class Focus(val lat: Double, val lon: Double, val seq: Int)
 
-fun memberColor(id: Int): Int = colors[Math.floorMod(id, colors.size)]
-
-/** Positions older than this are shown in grey. */
-fun isStale(member: Member): Boolean =
-    member.position?.let { Instant.now().epochSecond - Format.parse(it.time).epochSecond > 30 * 60 } ?: true
-
-private fun marker(member: Member, density: Float): Bitmap {
-    val size = (44 * density).toInt()
-    val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-    val canvas = Canvas(bitmap)
-    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    val center = size / 2f
-    paint.color = android.graphics.Color.WHITE
-    canvas.drawCircle(center, center, center, paint)
-    paint.color = if (isStale(member)) android.graphics.Color.GRAY else memberColor(member.id)
-    canvas.drawCircle(center, center, center - 3 * density, paint)
-    paint.color = android.graphics.Color.WHITE
-    paint.textAlign = Paint.Align.CENTER
-    paint.textSize = 16 * density
-    paint.typeface = Typeface.DEFAULT_BOLD
-    canvas.drawText(Format.initials(member.name), center, center - (paint.ascent() + paint.descent()) / 2, paint)
-    return bitmap
-}
-
-/** [focus] pairs a member id with a counter so that tapping the same person again re-centres. */
+/** A MapLibre view bound to the lifecycle, centred on Switzerland until told otherwise. */
 @Composable
-fun CircleMap(members: List<Member>, focus: Pair<Int, Int>?, mapStyle: MapStyle, modifier: Modifier = Modifier) {
+fun rememberMapView(start: LatLng = LatLng(46.8, 8.2), zoom: Double = 6.5): MapView {
     val context = LocalContext.current
-    val dark = isSystemInDarkTheme()
-    var map by remember { mutableStateOf<MapLibreMap?>(null) }
-    var style by remember { mutableStateOf<Style?>(null) }
-    var fitted by remember { mutableStateOf(false) }
-
     val view = remember {
         MapLibre.getInstance(context)
         MapView(context).apply {
             onCreate(null)
-            getMapAsync { it.cameraPosition = CameraPosition.Builder().target(LatLng(46.8, 8.2)).zoom(6.5).build() }
+            getMapAsync { it.cameraPosition = CameraPosition.Builder().target(start).zoom(zoom).build() }
         }
     }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -98,24 +65,63 @@ fun CircleMap(members: List<Member>, focus: Pair<Int, Int>?, mapStyle: MapStyle,
             view.onDestroy()
         }
     }
+    return view
+}
 
-    val styleUrl = mapStyle.url(dark)
+private fun symbols(id: String) = SymbolLayer(id, id).withProperties(
+    PropertyFactory.iconImage(Expression.get("icon")),
+    PropertyFactory.iconAllowOverlap(true),
+    PropertyFactory.iconIgnorePlacement(true),
+)
+
+/** [bottomInset] is the height in pixels covered by the list below, so that nobody hides behind it. */
+@Composable
+fun CircleMap(
+    members: List<Member>,
+    places: List<Place>,
+    focus: Focus?,
+    mapStyle: MapStyle,
+    bottomInset: Int,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val density = context.resources.displayMetrics.density
+    var map by remember { mutableStateOf<MapLibreMap?>(null) }
+    var style by remember { mutableStateOf<Style?>(null) }
+    var fitted by remember { mutableStateOf(false) }
+    val view = rememberMapView()
+
+    val styleUrl = mapStyle.url(isSystemInDarkTheme())
     LaunchedEffect(view, styleUrl) {
         view.getMapAsync { ready ->
             map = ready
             style = null
             ready.setStyle(Style.Builder().fromUri(styleUrl)) { loaded ->
+                loaded.addSource(GeoJsonSource("places"))
                 loaded.addSource(GeoJsonSource("members"))
-                loaded.addLayer(
-                    SymbolLayer("members", "members").withProperties(
-                        PropertyFactory.iconImage(Expression.get("icon")),
-                        PropertyFactory.iconAllowOverlap(true),
-                        PropertyFactory.iconIgnorePlacement(true),
-                    ),
-                )
+                loaded.addLayer(symbols("places"))
+                loaded.addLayer(symbols("members"))
                 style = loaded
             }
         }
+    }
+
+    // Keep logo and attribution (required by the map providers) above the list.
+    LaunchedEffect(map, bottomInset) {
+        val ready = map ?: return@LaunchedEffect
+        val margin = bottomInset + (8 * density).toInt()
+        ready.uiSettings.setLogoMargins((8 * density).toInt(), 0, 0, margin)
+        ready.uiSettings.setAttributionMargins((96 * density).toInt(), 0, 0, margin)
+    }
+
+    LaunchedEffect(style, places) {
+        val current = style?.takeIf { it.isFullyLoaded } ?: return@LaunchedEffect
+        val features = places.map { place ->
+            val icon = "place-${place.icon}"
+            current.addImage(icon, placeMarker(context, place.icon))
+            Feature.fromGeometry(Point.fromLngLat(place.lon, place.lat)).apply { addStringProperty("icon", icon) }
+        }
+        current.getSourceAs<GeoJsonSource>("places")?.setGeoJson(FeatureCollection.fromFeatures(features))
     }
 
     LaunchedEffect(style, members) {
@@ -123,7 +129,7 @@ fun CircleMap(members: List<Member>, focus: Pair<Int, Int>?, mapStyle: MapStyle,
         val located = members.filter { it.position != null }
         val features = located.map { member ->
             val icon = "member-${member.id}"
-            current.addImage(icon, marker(member, context.resources.displayMetrics.density))
+            current.addImage(icon, personMarker(context, member))
             Feature.fromGeometry(Point.fromLngLat(member.position!!.lon, member.position.lat)).apply {
                 addStringProperty("icon", icon)
             }
@@ -132,12 +138,16 @@ fun CircleMap(members: List<Member>, focus: Pair<Int, Int>?, mapStyle: MapStyle,
         if (!fitted && located.isNotEmpty()) {
             fitted = true
             val points = located.map { LatLng(it.position!!.lat, it.position.lon) }
+            val side = (56 * density).toInt()
             val update = if (points.distinct().size == 1) {
-                CameraUpdateFactory.newLatLngZoom(points[0], 14.0)
+                CameraUpdateFactory.newCameraPosition(
+                    CameraPosition.Builder().target(points[0]).zoom(14.0)
+                        .padding(0.0, 0.0, 0.0, bottomInset.toDouble()).build(),
+                )
             } else {
                 CameraUpdateFactory.newLatLngBounds(
                     LatLngBounds.Builder().includes(points).build(),
-                    (64 * context.resources.displayMetrics.density).toInt(),
+                    side, side * 3, side + side / 2, side + bottomInset,
                 )
             }
             map?.moveCamera(update)
@@ -145,8 +155,13 @@ fun CircleMap(members: List<Member>, focus: Pair<Int, Int>?, mapStyle: MapStyle,
     }
 
     LaunchedEffect(focus) {
-        val position = members.firstOrNull { it.id == focus?.first }?.position ?: return@LaunchedEffect
-        map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(position.lat, position.lon), 15.0))
+        val target = focus ?: return@LaunchedEffect
+        map?.animateCamera(
+            CameraUpdateFactory.newCameraPosition(
+                CameraPosition.Builder().target(LatLng(target.lat, target.lon)).zoom(15.0)
+                    .padding(0.0, 0.0, 0.0, bottomInset.toDouble()).build(),
+            ),
+        )
     }
 
     AndroidView(factory = { view }, modifier = modifier)

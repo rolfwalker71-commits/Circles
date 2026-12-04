@@ -2,12 +2,13 @@
 
 Standort-App für die Familie mit eigenem Server. Konzept: [KONZEPT.md](KONZEPT.md)
 
-Stand: Etappe 1 (Server und Android-App).
+Stand: Etappe 1 (Server und Android-App), dazu Profilbilder und Favoriten.
 
 ## Android-App
 
 Ordner `android/`, ab Android 10. Beitritt per QR-Code, Ortung im Hintergrund, Live-Karte mit vier Kartenstilen
-(OpenFreeMap und swisstopo), Akkustand, Einrichtungshilfe.
+(OpenFreeMap und swisstopo), Akkustand, Einrichtungshilfe, Onboarding, wählbare Profilbilder und gemeinsame Favoriten
+(Zuhause, Arbeit usw.). Die Adresssuche bei den Favoriten läuft über den Geocoder des Handys (Google).
 
 ```bash
 cd android && ./gradlew assembleDebug testDebugUnitTest   # Java 21, Android-SDK
@@ -68,10 +69,13 @@ docker compose start server
 |---|---|---|
 | `GET /api/health` | keine | Zustand |
 | `POST /api/join` | Einladungscode | `{code, model}` → `{token, memberId, role}` |
-| `GET /api/circle` | `Bearer` | Mitglieder mit letzter Position |
+| `GET /api/circle` | `Bearer` | Mitglieder mit letzter Position, Favoriten |
+| `PUT /api/me` | `Bearer` | `{avatar}`: `f1`–`f9`, `m1`–`m9` oder `null` |
+| `POST /api/places` | `Bearer` | `{name, icon, lat, lon, radius?}` (Radius 50–2000 m) |
+| `PUT`, `DELETE /api/places/:id` | `Bearer` | Favorit ändern oder löschen |
 | `POST /api/positions` | `Bearer` | `{positions: [{time, lat, lon, accuracy, speed?, battery?, charging?}]}` |
 | `POST /api/invites` | `Bearer`, Verwalter | `{name, role?}` oder `{memberId}` |
-| `GET /api/ws` (WebSocket) | `Bearer` | Meldungen `position` und `members` |
+| `GET /api/ws` (WebSocket) | `Bearer` | Meldungen `position`, `members` und `places` |
 
 ## Entwicklung
 
