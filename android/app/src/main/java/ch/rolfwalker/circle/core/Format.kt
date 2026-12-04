@@ -10,6 +10,12 @@ object Format {
     private val time = DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT)
     private val dateTime = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm", Locale.ROOT)
 
+    private val date = DateTimeFormatter.ofPattern("dd.MM.yyyy", Locale.ROOT)
+
+    fun date(day: java.time.LocalDate): String = date.format(day)
+
+    fun time(at: Instant, zone: ZoneId = ZoneId.systemDefault()): String = time.format(at.atZone(zone))
+
     fun parse(iso: String): Instant = OffsetDateTime.parse(iso).toInstant()
 
     /** "gerade eben", "vor 12 min", "18:30" (today) or "03.12.2026 18:30". */

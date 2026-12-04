@@ -28,18 +28,28 @@ import ch.rolfwalker.circle.CircleApp
 import ch.rolfwalker.circle.circle
 import ch.rolfwalker.circle.core.Api
 import ch.rolfwalker.circle.core.CircleState
+import ch.rolfwalker.circle.core.Format
 import ch.rolfwalker.circle.ui.MainActivity
 import ch.rolfwalker.circle.ui.darkColors
 import ch.rolfwalker.circle.ui.lightColors
+import java.time.Instant
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /** What the widgets show: the last known circle, kept on the phone so that they work offline. */
-data class Snapshot(val loggedIn: Boolean, val circle: CircleState?, val at: Long, val pausedUntil: Long)
+data class Snapshot(
+    val loggedIn: Boolean,
+    val circle: CircleState?,
+    val at: Long,
+    val pausedUntil: Long,
+    val picture: Long = 0,
+    /** Street and town by member id, as far as known. */
+    val addresses: Map<Int, String> = emptyMap(),
+)
 
 object Widgets {
     val snapshot = MutableStateFlow(Snapshot(false, null, 0, 0))
 
-    private val widgets get() = listOf(MembersWidget(), PersonWidget(), ActionsWidget())
+    private val widgets get() = listOf(MembersWidget(), PersonWidget(), ActionsWidget(), MapWidget())
 
     /** True if at least one Circle widget is on a home screen. */
     suspend fun inUse(context: Context): Boolean {
@@ -50,12 +60,22 @@ object Widgets {
     private fun read(app: CircleApp): Snapshot {
         val session = app.session
         val circle = session.circleCache?.let { runCatching { Api.json.decodeFromString<CircleState>(it) }.getOrNull() }
-        return Snapshot(session.account.value != null, circle, session.circleCachedAt, session.pausedUntil)
+        val now = Instant.now()
+        val addresses = circle?.members.orEmpty().mapNotNull { member ->
+            // Nothing precise about somebody who pauses.
+            if (member.pausedUntil?.let(Format::parse)?.isAfter(now) == true) return@mapNotNull null
+            member.position?.let { Addresses.of(app, it) }?.let { member.id to it }
+        }.toMap()
+        return Snapshot(session.account.value != null, circle, session.circleCachedAt, session.pausedUntil, addresses = addresses)
     }
 
     /** Redraws every widget from what is stored on the phone. */
     suspend fun redraw(context: Context) {
         snapshot.value = read(context.circle)
+        if (!snapshot.value.loggedIn) {
+            MiniMap.delete(context)
+            Addresses.clear(context)
+        }
         widgets.forEach { it.updateAll(context) }
     }
 
@@ -63,6 +83,16 @@ object Widgets {
     suspend fun publish(context: Context, state: CircleState) {
         store(context.circle, state)
         redraw(context)
+        if (inUse(context)) {
+            Addresses.resolve(context, state)
+            redraw(context)
+        }
+        // Afterwards: rendering the map takes a moment, the lists should not wait for it.
+        if (GlanceAppWidgetManager(context).getGlanceIds(MapWidget::class.java).isNotEmpty() && MiniMap.update(context, state)) {
+            // A new time stamp makes the running widget read the new picture.
+            snapshot.value = snapshot.value.copy(picture = System.currentTimeMillis())
+            MapWidget().updateAll(context)
+        }
     }
 
     /** Fetches the circle, but only if somebody looks at it on the home screen. */
@@ -81,6 +111,7 @@ object Widgets {
             // No redraw from here: the caller is drawing right now.
             runCatching { Api.circle(account) }.onSuccess { store(app, it) }
         }
+        read(app).circle?.let { Addresses.resolve(app, it) }
         snapshot.value = read(app)
     }
 

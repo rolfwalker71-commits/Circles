@@ -57,6 +57,27 @@ data class Event(
     val placeName: String? = null,
     val battery: Int? = null,
     val time: String,
+    val lat: Double? = null,
+    val lon: Double? = null,
+    val accuracy: Float? = null,
+    val avatar: String? = null,
+)
+
+/** Where somebody was when they pressed "arrived" or SOS. */
+@Serializable
+data class Where(val lat: Double, val lon: Double, val accuracy: Float)
+
+/** One part of a day: a stay somewhere, or the way between two stays. */
+@Serializable
+data class Segment(
+    val type: String,
+    val from: String,
+    val to: String,
+    val lat: Double? = null,
+    val lon: Double? = null,
+    val placeName: String? = null,
+    val metres: Int? = null,
+    val points: List<List<Double>> = emptyList(),
 )
 
 @Serializable

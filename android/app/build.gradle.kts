@@ -25,8 +25,8 @@ android {
         applicationId = "ch.rolfwalker.circle"
         minSdk = 29
         targetSdk = 36
-        versionCode = 2026120405
-        versionName = "0.4"
+        versionCode = 2026120406
+        versionName = "0.5"
         // All target phones (Samsung, Oppo) are 64-bit ARM; keeps the map library small.
         ndk { abiFilters += "arm64-v8a" }
     }

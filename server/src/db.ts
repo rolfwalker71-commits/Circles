@@ -95,6 +95,9 @@ const migrations: string[] = [
     PRIMARY KEY (event_id, member_id)
   );
   `,
+  `
+  ALTER TABLE event ADD COLUMN lat double precision, ADD COLUMN lon double precision, ADD COLUMN accuracy real;
+  `,
 ];
 
 export async function migrate(circleName: string): Promise<void> {

@@ -6,6 +6,12 @@ import type { Pusher } from "./push.js";
 
 export type EventKind = "arrival" | "departure" | "sos" | "checkin" | "battery";
 
+export interface Where {
+  lat: number;
+  lon: number;
+  accuracy: number;
+}
+
 let pusher: Pusher | undefined;
 export const setPusher = (next: Pusher | undefined) => (pusher = next);
 
@@ -16,6 +22,8 @@ interface NewEvent {
   placeId?: number;
   placeName?: string;
   battery?: number;
+  /** Where it happened, for the map picture in the notification. */
+  at?: Where;
   /** Members to inform; the person causing the event is never informed. */
   recipients: number[];
 }
@@ -25,25 +33,28 @@ export async function createEvent(event: NewEvent): Promise<void> {
   if (!recipients.length) return;
   await pool.query(
     `WITH e AS (
-       INSERT INTO event (circle_id, member_id, kind, place_id, place_name, battery)
-       VALUES ($1, $2, $3, $4, $5, $6) RETURNING id)
+       INSERT INTO event (circle_id, member_id, kind, place_id, place_name, battery, lat, lon, accuracy)
+       VALUES ($1, $2, $3, $4, $5, $6, $8, $9, $10) RETURNING id)
      INSERT INTO event_recipient (event_id, member_id) SELECT e.id, r FROM e, unnest($7::int[]) AS r`,
-    [event.circleId, event.memberId, event.kind, event.placeId ?? null, event.placeName ?? null, event.battery ?? null, recipients],
+    [event.circleId, event.memberId, event.kind, event.placeId ?? null, event.placeName ?? null, event.battery ?? null, recipients,
+     event.at?.lat ?? null, event.at?.lon ?? null, event.at?.accuracy ?? null],
   );
   broadcast(event.circleId, { type: "events" });
   // Not awaited: the sender of a position or SOS must not wait for Google.
   push(recipients).catch((error) => console.error("Push fehlgeschlagen:", error.message));
 }
 
-async function push(memberIds: number[]): Promise<void> {
-  if (!pusher) return;
+/** Returns how many devices were woken. */
+async function push(memberIds: number[], type: "events" | "locate" = "events"): Promise<number> {
+  if (!pusher) return 0;
   const { rows } = await pool.query(
     "SELECT push_token AS token FROM device WHERE member_id = ANY($1) AND push_token IS NOT NULL",
     [memberIds],
   );
-  if (!rows.length) return;
-  const dead = await pusher(rows.map((r) => r.token));
+  if (!rows.length) return 0;
+  const dead = await pusher(rows.map((r) => r.token), type);
   if (dead.length) await pool.query("UPDATE device SET push_token = NULL WHERE push_token = ANY($1)", [dead]);
+  return rows.length - dead.length;
 }
 
 export async function otherMembers(circleId: number, memberId: number): Promise<number[]> {
@@ -61,7 +72,8 @@ export async function eventRoutes(app: FastifyInstance) {
     async (request) => {
       const { rows } = await pool.query(
         `SELECT e.id, e.kind, e.member_id AS "memberId", m.name AS "memberName", e.place_name AS "placeName",
-                e.battery, e.created_at AS time
+                e.battery, e.created_at AS time,
+                e.lat, e.lon, e.accuracy, m.avatar
          FROM event e JOIN event_recipient r ON r.event_id = e.id JOIN member m ON m.id = e.member_id
          WHERE r.member_id = $1 AND e.id > $2 AND e.created_at > now() - interval '1 day'
          ORDER BY e.id DESC LIMIT 20`,
@@ -72,13 +84,28 @@ export async function eventRoutes(app: FastifyInstance) {
   );
 
   // SOS and "arrived safely" are triggered by the person; everyone else in the circle is informed.
-  app.post<{ Body: { kind: "sos" | "checkin" } }>(
+  app.post<{ Body: { kind: "sos" | "checkin"; position?: Where } }>(
     "/api/events",
     {
       preHandler: requireDevice,
       config: { rateLimit: { max: 10, timeWindow: "1 minute" } },
       schema: {
-        body: { type: "object", required: ["kind"], properties: { kind: { type: "string", enum: ["sos", "checkin"] } } },
+        body: {
+          type: "object",
+          required: ["kind"],
+          properties: {
+            kind: { type: "string", enum: ["sos", "checkin"] },
+            position: {
+              type: "object",
+              required: ["lat", "lon", "accuracy"],
+              properties: {
+                lat: { type: "number", minimum: -90, maximum: 90 },
+                lon: { type: "number", minimum: -180, maximum: 180 },
+                accuracy: { type: "number", minimum: 0, maximum: 100000 },
+              },
+            },
+          },
+        },
       },
     },
     async (request, reply) => {
@@ -88,7 +115,23 @@ export async function eventRoutes(app: FastifyInstance) {
         [memberId],
       );
       const recipients = await otherMembers(circleId, memberId);
+      // A pause hides the location, also from "arrived". An SOS always says where, if anyone knows.
+      const paused = await pool.query("SELECT 1 FROM member WHERE id = $1 AND paused_until > now()", [memberId]);
+      let at: Where | undefined;
+      if (request.body.kind === "sos" || !paused.rowCount) {
+        at =
+          request.body.position ??
+          (
+            await pool.query<Where>(
+              `SELECT p.lat, p.lon, p.accuracy FROM position p JOIN device d ON d.id = p.device_id
+               WHERE d.member_id = $1 AND p.recorded_at > now() - interval '1 hour'
+               ORDER BY p.recorded_at DESC LIMIT 1`,
+              [memberId],
+            )
+          ).rows[0];
+      }
       await createEvent({
+        at,
         circleId,
         memberId,
         kind: request.body.kind,
@@ -97,6 +140,25 @@ export async function eventRoutes(app: FastifyInstance) {
         recipients,
       });
       return reply.code(201).send({ informed: recipients.length });
+    },
+  );
+
+  // "Where are you right now?": wakes the other phone so that it sends an accurate position.
+  app.post<{ Params: { id: number } }>(
+    "/api/members/:id/locate",
+    {
+      preHandler: requireDevice,
+      config: { rateLimit: { max: 10, timeWindow: "1 minute" } },
+      schema: { params: { type: "object", properties: { id: { type: "integer" } } } },
+    },
+    async (request, reply) => {
+      const { rows } = await pool.query(
+        "SELECT paused_until > now() AS paused FROM member WHERE id = $1 AND circle_id = $2",
+        [request.params.id, request.session.circleId],
+      );
+      if (!rows[0]) return reply.code(404).send({ error: "Mitglied nicht gefunden" });
+      if (rows[0].paused) return reply.code(409).send({ error: "Die Ortung ist pausiert" });
+      return { woken: await push([request.params.id], "locate") };
     },
   );
 

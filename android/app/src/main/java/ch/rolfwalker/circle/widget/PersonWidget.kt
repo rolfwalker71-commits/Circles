@@ -57,6 +57,13 @@ class PersonWidget : GlanceAppWidget() {
                             maxLines = 1,
                             style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 14.sp, fontWeight = FontWeight.Bold),
                         )
+                        snapshot.addresses[person.id]?.let {
+                            Text(
+                                it,
+                                maxLines = 2,
+                                style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 12.sp, textAlign = TextAlign.Center),
+                            )
+                        }
                         Text(
                             headline,
                             maxLines = 2,

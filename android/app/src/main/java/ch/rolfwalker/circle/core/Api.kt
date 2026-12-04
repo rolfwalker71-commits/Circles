@@ -71,10 +71,23 @@ object Api {
     suspend fun events(account: Account, after: Int): List<Event> =
         json.decodeFromString<EventsResult>(call("${account.server}/api/events?after=$after", account.token)).events
 
+    @Serializable private data class ReportBody(val kind: String, val position: Where? = null)
+    @Serializable private data class HistoryResult(val segments: List<Segment>)
+    @Serializable private data class LocateResult(val woken: Int)
+
     /** [kind] is "sos" or "checkin". */
-    suspend fun report(account: Account, kind: String) {
-        call("${account.server}/api/events", account.token, JsonObject(mapOf("kind" to JsonPrimitive(kind))).toString())
+    suspend fun report(account: Account, kind: String, here: Where? = null) {
+        call("${account.server}/api/events", account.token, json.encodeToString(ReportBody(kind, here)))
     }
+
+    suspend fun history(account: Account, memberId: Int, from: String, to: String): List<Segment> =
+        json.decodeFromString<HistoryResult>(
+            call("${account.server}/api/members/$memberId/history?from=$from&to=$to", account.token),
+        ).segments
+
+    /** Asks the phone of a person for a fresh position. Returns how many devices could be woken. */
+    suspend fun locate(account: Account, memberId: Int): Int =
+        json.decodeFromString<LocateResult>(call("${account.server}/api/members/$memberId/locate", account.token, "{}")).woken
 
     /** 0 minutes ends the pause. Returns the end of the pause. */
     suspend fun pause(account: Account, minutes: Int): String? {

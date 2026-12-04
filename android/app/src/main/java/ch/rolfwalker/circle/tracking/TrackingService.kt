@@ -139,7 +139,7 @@ class TrackingService : Service() {
      * so without this the others would see nothing for minutes after joining or restarting.
      */
     @SuppressLint("MissingPermission")
-    private fun locateNow() {
+    fun locateNow() {
         if (circle.session.paused) return
         locations.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null).addOnSuccessListener { location ->
             if (location == null || running !== this) return@addOnSuccessListener

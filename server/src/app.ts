@@ -4,6 +4,7 @@ import Fastify from "fastify";
 import type { Config } from "./config.js";
 import { pool } from "./db.js";
 import { eventRoutes, setPusher } from "./events.js";
+import { historyRoutes } from "./history.js";
 import type { Pusher } from "./push.js";
 import { placeRoutes } from "./places.js";
 import { adminRoutes } from "./routes/admin.js";
@@ -40,5 +41,6 @@ export async function buildApp(config: Config, pusher?: Pusher) {
   await app.register(adminRoutes(config));
   await app.register(placeRoutes);
   await app.register(eventRoutes);
+  await app.register(historyRoutes);
   return app;
 }

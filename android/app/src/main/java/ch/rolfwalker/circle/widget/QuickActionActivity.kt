@@ -13,6 +13,7 @@ import androidx.lifecycle.lifecycleScope
 import ch.rolfwalker.circle.circle
 import ch.rolfwalker.circle.core.Account
 import ch.rolfwalker.circle.core.Api
+import ch.rolfwalker.circle.tracking.here
 import ch.rolfwalker.circle.ui.CircleTheme
 import ch.rolfwalker.circle.ui.PauseDialog
 import ch.rolfwalker.circle.ui.SosDialog
@@ -71,7 +72,7 @@ class QuickActionActivity : ComponentActivity() {
     }
 
     private fun report(account: Account, kind: String, done: String) = once {
-        runCatching { Api.report(account, kind) }
+        runCatching { Api.report(account, kind, here(applicationContext)) }
             .onSuccess { toast(done) }
             .onFailure { toast("NICHT gesendet: ${it.localizedMessage ?: "Server nicht erreichbar"}") }
     }

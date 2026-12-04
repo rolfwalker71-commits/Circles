@@ -4,6 +4,7 @@ import { after, before, test } from "node:test";
 import WebSocket from "ws";
 import { buildApp } from "../dist/app.js";
 import { deleteExpired, migrate, pool } from "../dist/db.js";
+import { segments } from "../dist/history.js";
 
 const config = {
   port: 0, adminPassword: "test-passwort-lang", publicUrl: "https://circle.test",
@@ -180,4 +181,48 @@ test("Anfragebegrenzung beim Beitritt", async () => {
   let status;
   for (let i = 0; i < 11; i++) status = (await call("POST", "/api/join", { "x-forwarded-for": "203.0.113.9" }, { code: "x" })).statusCode;
   assert.equal(status, 429);
+});
+
+test("Verlauf: Aufenthalte und Wege", async () => {
+  const start = Date.now() - 3 * 3_600_000;
+  const at = (minute, lat, lon = 7.0, accuracy = 10) => ({ time: new Date(start + minute * 60_000), lat, lon, accuracy });
+  const list = segments([
+    at(0, 46.0), at(5, 46.0001), at(15, 46.0), // stay
+    at(16, 46.004), at(17, 46.008), at(18, 46.012), // trip
+    at(19, 46.016), at(60, 46.0161), // rarely reporting while still
+    at(61, 47, 8, 900), // far too inaccurate
+  ]);
+  assert.deepEqual(list.map((s) => s.type), ["stay", "trip", "stay"]);
+  assert.ok(list[1].metres > 1500 && list[1].metres < 2000, String(list[1].metres));
+  assert.deepEqual(segments([]), []);
+  assert.deepEqual(segments([at(0, 46), at(1, 46.0001)]), []);
+});
+
+test("Verlauf, Ereignisort und Ortung auf Abruf", async () => {
+  const hans = await join("Hans");
+  const ida = await join("Ida");
+  await call("POST", "/api/positions", bearer(ida.token), { positions: [position(-1200), position(-600), position(-1)] });
+  const from = new Date(Date.now() - 3_600_000).toISOString();
+  const to = new Date(Date.now() + 60_000).toISOString();
+  const url = `/api/members/${ida.memberId}/history?from=${from}&to=${to}`;
+  assert.equal((await call("GET", url)).statusCode, 401);
+  const history = (await call("GET", url, bearer(hans.token))).json();
+  assert.deepEqual(history.segments.map((s) => s.type), ["stay"]);
+  assert.equal((await call("GET", `/api/members/999999/history?from=${from}&to=${to}`, bearer(hans.token))).statusCode, 404);
+  assert.equal((await call("GET", `/api/members/${ida.memberId}/history?from=${to}&to=${from}`, bearer(hans.token))).statusCode, 400);
+
+  const latest = async () => (await call("GET", "/api/events", bearer(hans.token))).json().events.at(-1);
+  await call("POST", "/api/events", bearer(ida.token), { kind: "checkin" });
+  assert.equal((await latest()).lat, 47.3769, "latest stored position");
+  await call("POST", "/api/events", bearer(ida.token), { kind: "sos", position: { lat: 46.5, lon: 7.5, accuracy: 5 } });
+  assert.equal((await latest()).lat, 46.5);
+
+  await call("PUT", "/api/me/push", bearer(ida.token), { token: "ida-token" });
+  pushed.length = 0;
+  assert.deepEqual((await call("POST", `/api/members/${ida.memberId}/locate`, bearer(hans.token))).json(), { woken: 1 });
+  assert.deepEqual(pushed, ["ida-token"]);
+  await call("PUT", "/api/me/pause", bearer(ida.token), { minutes: 60 });
+  assert.equal((await call("POST", `/api/members/${ida.memberId}/locate`, bearer(hans.token))).statusCode, 409);
+  await call("POST", "/api/events", bearer(ida.token), { kind: "checkin" });
+  assert.equal((await latest()).lat, null, "no location while paused");
 });

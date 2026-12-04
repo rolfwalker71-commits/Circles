@@ -25,12 +25,22 @@ import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
+import org.maplibre.android.style.layers.CircleLayer
 import org.maplibre.android.style.layers.PropertyFactory
 import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.Point
+
+/** A place from a notification, marked on the map until closed. */
+data class Spot(val lat: Double, val lon: Double, val title: String) {
+    companion object {
+        const val LAT = "spot.lat"
+        const val LON = "spot.lon"
+        const val TITLE = "spot.title"
+    }
+}
 
 /** Where to move the camera; [seq] makes a repeated tap on the same target count again. */
 data class Focus(val lat: Double, val lon: Double, val seq: Int)
@@ -83,6 +93,7 @@ fun CircleMap(
     mapStyle: MapStyle,
     bottomInset: Int,
     modifier: Modifier = Modifier,
+    spot: Spot? = null,
 ) {
     val context = LocalContext.current
     val density = context.resources.displayMetrics.density
@@ -99,6 +110,13 @@ fun CircleMap(
             ready.setStyle(Style.Builder().fromUri(styleUrl)) { loaded ->
                 loaded.addSource(GeoJsonSource("places"))
                 loaded.addSource(GeoJsonSource("members"))
+                loaded.addSource(GeoJsonSource("spot"))
+                loaded.addLayer(CircleLayer("spot", "spot").withProperties(
+                    PropertyFactory.circleRadius(14f),
+                    PropertyFactory.circleColor("#F4B942"),
+                    PropertyFactory.circleStrokeColor("#FFFFFF"),
+                    PropertyFactory.circleStrokeWidth(3f),
+                ))
                 loaded.addLayer(symbols("places"))
                 loaded.addLayer(symbols("members"))
                 style = loaded
@@ -135,7 +153,7 @@ fun CircleMap(
             }
         }
         current.getSourceAs<GeoJsonSource>("members")?.setGeoJson(FeatureCollection.fromFeatures(features))
-        if (!fitted && located.isNotEmpty()) {
+        if (!fitted && spot == null && located.isNotEmpty()) {
             fitted = true
             val points = located.map { LatLng(it.position!!.lat, it.position.lon) }
             val side = (56 * density).toInt()
@@ -151,6 +169,21 @@ fun CircleMap(
                 )
             }
             map?.moveCamera(update)
+        }
+    }
+
+    LaunchedEffect(style, spot) {
+        val current = style?.takeIf { it.isFullyLoaded } ?: return@LaunchedEffect
+        val features = listOfNotNull(spot?.let { Feature.fromGeometry(Point.fromLngLat(it.lon, it.lat)) })
+        current.getSourceAs<GeoJsonSource>("spot")?.setGeoJson(FeatureCollection.fromFeatures(features))
+        if (spot != null) {
+            fitted = true
+            map?.moveCamera(
+                CameraUpdateFactory.newCameraPosition(
+                    CameraPosition.Builder().target(LatLng(spot.lat, spot.lon)).zoom(15.5)
+                        .padding(0.0, 0.0, 0.0, bottomInset.toDouble()).build(),
+                ),
+            )
         }
     }
 

@@ -56,6 +56,7 @@ export async function checkPlaces(circleId: number, memberId: number, fix: Fix, 
       kind,
       placeId: place.id,
       placeName: place.name,
+      at: fix,
       recipients: await subscribers(place.id, memberId, kind),
     });
   }
@@ -84,6 +85,6 @@ export async function checkBattery(circleId: number, memberId: number, fix: Fix,
     await pool.query("UPDATE member SET battery_alerted = false WHERE id = $1 AND battery_alerted", [memberId]);
   } else if (fix.battery <= 15) {
     const { rowCount } = await pool.query("UPDATE member SET battery_alerted = true WHERE id = $1 AND NOT battery_alerted", [memberId]);
-    if (rowCount) await createEvent({ circleId, memberId, kind: "battery", battery: fix.battery, recipients });
+    if (rowCount) await createEvent({ circleId, memberId, kind: "battery", battery: fix.battery, at: fix, recipients });
   }
 }

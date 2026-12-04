@@ -1,5 +1,11 @@
 package ch.rolfwalker.circle
 
+import ch.rolfwalker.circle.core.age
+import ch.rolfwalker.circle.core.freshness
+import ch.rolfwalker.circle.core.Freshness
+import ch.rolfwalker.circle.core.streetAndTown
+import ch.rolfwalker.circle.core.segmentText
+import ch.rolfwalker.circle.core.Segment
 import java.time.Instant
 import ch.rolfwalker.circle.core.memberStatus
 import ch.rolfwalker.circle.core.Member
@@ -86,5 +92,33 @@ class LogicTest {
         assertEquals("Arbeit · gerade eben", memberStatus(at, listOf(place), now).first)
         assertEquals("Noch kein Standort", memberStatus(Member(2, "Ben", "member"), listOf(place), now).first)
         assertTrue(memberStatus(at.copy(pausedUntil = "2026-12-04T08:00:00Z"), listOf(place), now).first.startsWith("Pausiert bis"))
+    }
+
+    @Test
+    fun historyTexts() {
+        val zone = java.time.ZoneId.of("Europe/Zurich")
+        val stay = Segment("stay", "2026-12-04T06:00:00.000Z", "2026-12-04T07:30:00.000Z", placeName = "Zuhause")
+        assertEquals("Zuhause" to "07:00 bis 08:30 · 1 h 30 min", segmentText(stay, zone))
+        val trip = Segment("trip", "2026-12-04T07:30:00.000Z", "2026-12-04T07:42:00.000Z", metres = 3400)
+        assertEquals("Unterwegs, 3.4 km" to "08:30 bis 08:42 · 12 min", segmentText(trip, zone))
+    }
+
+    @Test
+    fun addresses() {
+        assertEquals("Bahnhofstrasse 1, Zürich", streetAndTown("Bahnhofstrasse", "1", "Zürich", 10f))
+        assertEquals("Zürich", streetAndTown("Bahnhofstrasse", "1", "Zürich", 500f))
+        assertEquals("Zürich", streetAndTown("Unnamed Road", null, "Zürich", 10f))
+        assertEquals(null, streetAndTown(null, null, null, 10f))
+    }
+
+    @Test
+    fun freshnessOfAPosition() {
+        val now = java.time.Instant.parse("2026-12-04T12:00:00Z")
+        assertEquals(Freshness.LIVE, freshness(now.minusSeconds(12), now))
+        assertEquals("vor 12 s", age(now.minusSeconds(12), now))
+        assertEquals(Freshness.DELAYED, freshness(now.minusSeconds(420), now))
+        assertEquals("vor 7 min", age(now.minusSeconds(420), now))
+        assertEquals(Freshness.STALE, freshness(now.minusSeconds(11_100), now))
+        assertEquals("vor 3 h 5 min", age(now.minusSeconds(11_100), now))
     }
 }

@@ -53,7 +53,8 @@ Stand 04.12.2026. Nur wenn jemand bewusst sagt, dass er dorthin navigiert.
 
 **Etappe 2 umgesetzt** (04.12.2026): Meldungen, SOS, Check-in, Akkuwarnung, Pause.
 
-**Aus Etappe 3 umgesetzt** (04.12.2026): die Widgets Mitglieder, Person und Schnellknöpfe.
+**Etappen 3 und 4 umgesetzt** (04.12.2026): Verlauf, die vier Widgets (mit Strasse und Ort), Tablet-Ansicht,
+Kartenbild in der Meldung (statt SMS), Ortung auf Abruf, Anzeige der Aktualität.
 
 ## 3. Widgets
 

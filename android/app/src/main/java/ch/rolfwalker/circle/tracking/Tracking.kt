@@ -2,6 +2,14 @@ package ch.rolfwalker.circle.tracking
 
 import android.Manifest
 import android.content.Context
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
+import com.google.android.gms.tasks.Task
+import com.google.android.gms.location.Priority
+import com.google.android.gms.location.LocationServices
+import ch.rolfwalker.circle.core.Where
+import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.PowerManager
@@ -63,4 +71,23 @@ class Watchdog(context: Context, params: WorkerParameters) : CoroutineWorker(con
         }
         return Result.success()
     }
+}
+
+/**
+ * Where this phone is, for "arrived" and SOS. Waits a few seconds at most: a message without a
+ * position is better than one that is late.
+ */
+@SuppressLint("MissingPermission")
+suspend fun here(context: Context): Where? {
+    if (!Tracking.hasLocation(context)) return null
+    val client = LocationServices.getFusedLocationProviderClient(context)
+    val last = withTimeoutOrNull(1000) { client.lastLocation.value() }
+    val recent = last?.takeIf { System.currentTimeMillis() - it.time < 2 * 60_000 }
+    val found = recent
+        ?: withTimeoutOrNull(3000) { client.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null).value() }
+    return found?.takeIf { it.hasAccuracy() }?.let { Where(it.latitude, it.longitude, it.accuracy) }
+}
+
+private suspend fun <T> Task<T>.value(): T? = suspendCancellableCoroutine { continuation ->
+    addOnCompleteListener { continuation.resume(if (it.isSuccessful) it.result else null) }
 }

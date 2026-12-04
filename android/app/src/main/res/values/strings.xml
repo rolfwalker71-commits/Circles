@@ -5,4 +5,6 @@
     <string name="widget_person_description">Eine ausgewählte Person</string>
     <string name="widget_actions">Schnellknöpfe</string>
     <string name="widget_actions_description">Angekommen, Pause und SOS</string>
+    <string name="widget_map">Mini-Karte</string>
+    <string name="widget_map_description">Alle auf einem Kartenausschnitt</string>
 </resources>

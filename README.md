@@ -60,12 +60,25 @@ spätestens etwa nach 15 min). Für sofortige Meldungen:
 
 In der `.env` ist dafür nichts einzutragen. Die Push-Nachricht enthält weder Namen noch Positionen.
 
+Die App holt die Meldung beim eigenen Server, zeigt sie sofort und ergänzt kurz danach einen Kartenausschnitt
+mit dem Bild der Person. Antippen öffnet Circle an dieser Stelle, «In Karten öffnen» die Karten-App. Beim
+«Angekommen» während einer Pause wird kein Ort mitgeschickt, bei SOS immer.
+
+## Verlauf, Ortung auf Abruf, Aktualität
+
+Person antippen: **Verlauf** zeigt pro Tag Wege und Aufenthalte (so lange wie `RETENTION_DAYS`), **Jetzt orten**
+weckt das andere Handy für eine frische Position (braucht Push, nicht während einer Pause). Die Liste zeigt
+je Person «Live» (jünger als 2 min), «Verzögert» (bis 30 min) oder «Veraltet».
+
 ## Widgets
 
-Drei Widgets für den Startbildschirm: **Mitglieder** (wo alle sind, mit Akku und Zeit), **Person** (eine
-ausgewählte Person) und **Schnellknöpfe** (Angekommen, Pause, SOS mit derselben Abbruchfrist wie in der App).
+Vier Widgets für den Startbildschirm: **Mitglieder** (wo alle sind, mit Strasse und Ort, Akku und Zeit),
+**Person** (eine ausgewählte Person), **Mini-Karte** (alle auf einem Kartenausschnitt) und **Schnellknöpfe** (Angekommen, Pause, SOS mit derselben Abbruchfrist wie in der App).
 Sie werden bei Meldungen per Push, während der eigenen Bewegung höchstens einmal pro Minute, sonst etwa alle
 15 min und mit dem Knopf «Aktualisieren» erneuert.
+
+Strasse und Ort ermittelt das Handy mit dem Adressdienst von Android (Google); dabei gehen die angezeigten
+Koordinaten an diesen Dienst. Die Kartenbilder lädt es beim gewählten Kartenanbieter.
 
 ## Verwaltung
 
@@ -96,7 +109,9 @@ docker compose start server
 | `POST /api/join` | Einladungscode | `{code, model}` → `{token, memberId, role}` |
 | `GET /api/circle` | `Bearer` | Mitglieder mit letzter Position, Favoriten |
 | `GET /api/events?after=` | `Bearer` | Meldungen an mich (letzte 24 h) |
-| `POST /api/events` | `Bearer` | `{kind}`: `sos` oder `checkin` |
+| `POST /api/events` | `Bearer` | `{kind, position?: {lat, lon, accuracy}}`: `sos` oder `checkin` |
+| `GET /api/members/:id/history?from=&to=` | `Bearer` | Aufenthalte und Wege, höchstens ein Tag |
+| `POST /api/members/:id/locate` | `Bearer` | Handy für eine frische Position wecken |
 | `PUT /api/me/pause` | `Bearer` | `{minutes}` (0 beendet, höchstens 1440) |
 | `PUT /api/me/push` | `Bearer` | `{token}` für Firebase |
 | `PUT /api/places/:id/subscriptions` | `Bearer` | `{watch: [{memberId, arrival, departure}]}` |

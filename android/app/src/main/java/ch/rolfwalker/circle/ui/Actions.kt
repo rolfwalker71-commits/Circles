@@ -46,6 +46,7 @@ import ch.rolfwalker.circle.core.Member
 import ch.rolfwalker.circle.core.Place
 import ch.rolfwalker.circle.core.Subscription
 import ch.rolfwalker.circle.tracking.TrackingService
+import ch.rolfwalker.circle.tracking.here
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -62,7 +63,7 @@ fun ActionRow(account: Account, pausedUntil: Long, onChanged: () -> Unit) {
 
     fun report(kind: String, done: String) {
         scope.launch {
-            runCatching { Api.report(account, kind) }
+            runCatching { Api.report(account, kind, here(context)) }
                 .onSuccess { toast(done) }
                 .onFailure { toast("Nicht gesendet: ${it.localizedMessage ?: "Server nicht erreichbar"}") }
         }

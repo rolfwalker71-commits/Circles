@@ -85,6 +85,9 @@ class MembersWidget : GlanceAppWidget() {
                                             maxLines = 1,
                                             style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 14.sp, fontWeight = FontWeight.Medium),
                                         )
+                                        snapshot.addresses[member.id]?.let {
+                                            Text(it, maxLines = 1, style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 12.sp))
+                                        }
                                         Text(headline, maxLines = 1, style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 12.sp))
                                     }
                                     if (battery != null) {

@@ -4,6 +4,8 @@ import android.content.Context
 import ch.rolfwalker.circle.CircleApp
 import ch.rolfwalker.circle.circle
 import ch.rolfwalker.circle.core.Api
+import ch.rolfwalker.circle.tracking.Tracking
+import ch.rolfwalker.circle.tracking.TrackingService
 import ch.rolfwalker.circle.widget.Widgets
 import com.google.firebase.FirebaseApp
 import com.google.firebase.messaging.FirebaseMessaging
@@ -30,13 +32,20 @@ object Push {
     }
 }
 
-/** The push message carries no content; it only says that there is something to fetch. */
+/** The push message carries no content; it only says that there is something to fetch or to report. */
 class PushService : FirebaseMessagingService() {
     override fun onNewToken(token: String) {
         runBlocking { Push.register(circle, token) }
     }
 
     override fun onMessageReceived(message: RemoteMessage) {
+        if (message.data["type"] == "locate") {
+            // Somebody asked where this phone is. The running service (or a fresh start, which a push
+            // of high priority allows) takes an accurate fix and uploads it. Nothing during a pause.
+            if (circle.session.paused) return
+            TrackingService.running?.locateNow() ?: Tracking.start(circle)
+            return
+        }
         runBlocking {
             Notifier.sync(circle)
             Widgets.refresh(circle)

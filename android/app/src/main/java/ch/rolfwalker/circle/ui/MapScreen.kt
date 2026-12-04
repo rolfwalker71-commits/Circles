@@ -7,6 +7,9 @@ import ch.rolfwalker.circle.notify.Notifier
 import ch.rolfwalker.circle.notify.Push
 import ch.rolfwalker.circle.tracking.TrackingService
 import android.content.Context
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.FilledTonalButton
+import android.widget.Toast
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -14,6 +17,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Directions
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Layers
@@ -94,6 +98,9 @@ import ch.rolfwalker.circle.core.Api
 import ch.rolfwalker.circle.core.ApiException
 import ch.rolfwalker.circle.core.CircleState
 import ch.rolfwalker.circle.core.Format
+import ch.rolfwalker.circle.core.age
+import ch.rolfwalker.circle.core.freshness
+import ch.rolfwalker.circle.core.Freshness
 import ch.rolfwalker.circle.core.Invite
 import ch.rolfwalker.circle.core.LiveMessage
 import ch.rolfwalker.circle.core.Member
@@ -109,7 +116,13 @@ import okhttp3.WebSocketListener
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MapScreen(account: Account, onSetup: () -> Unit, onProfile: () -> Unit) {
+fun MapScreen(
+    account: Account,
+    onSetup: () -> Unit,
+    onProfile: () -> Unit,
+    spot: Spot? = null,
+    onSpotClosed: () -> Unit = {},
+) {
     val context = LocalContext.current
     var state by remember { mutableStateOf<CircleState?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -118,6 +131,8 @@ fun MapScreen(account: Account, onSetup: () -> Unit, onProfile: () -> Unit) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var editing by remember { mutableStateOf<Place?>(null) }
     var subscribing by remember { mutableStateOf<Place?>(null) }
+    var selected by remember { mutableStateOf<Int?>(null) }
+    var history by rememberSaveable { mutableStateOf<Int?>(null) }
     // Messages from the live connection and from this screen; both trigger a reload.
     val messages = remember { Channel<LiveMessage>(Channel.UNLIMITED) }
     var menu by remember { mutableStateOf(false) }
@@ -130,6 +145,16 @@ fun MapScreen(account: Account, onSetup: () -> Unit, onProfile: () -> Unit) {
     // Redraws relative times.
     var tick by remember { mutableIntStateOf(0) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    // When this view last got data from the server.
+    var loadedAt by remember { mutableStateOf<Instant?>(null) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                tick++
+                delay(1000)
+            }
+        }
+    }
 
     androidx.compose.runtime.LaunchedEffect(account) { Push.register(context.circle, null) }
 
@@ -143,6 +168,7 @@ fun MapScreen(account: Account, onSetup: () -> Unit, onProfile: () -> Unit) {
                     try {
                         val loaded = Api.circle(account)
                         state = loaded
+                        loadedAt = Instant.now()
                         error = null
                         Widgets.publish(context, loaded)
                         // A pause may have been started or ended on another device.
@@ -198,6 +224,7 @@ fun MapScreen(account: Account, onSetup: () -> Unit, onProfile: () -> Unit) {
                             if (message.type != "position" || position == null) break
                             val current = state ?: break
                             if (current.members.none { it.id == message.memberId }) break
+                            loadedAt = Instant.now()
                             state = current.copy(
                                 members = current.members.map {
                                     if (it.id == message.memberId) it.copy(position = position) else it
@@ -223,6 +250,13 @@ fun MapScreen(account: Account, onSetup: () -> Unit, onProfile: () -> Unit) {
             if (saved) messages.trySend(LiveMessage("places"))
         }
         return
+    }
+
+    history?.let { id ->
+        members.firstOrNull { it.id == id }?.let { member ->
+            HistoryScreen(account, member, state?.retentionDays ?: 30, mapStyle) { history = null }
+            return
+        }
     }
 
     val show: (Double, Double) -> Unit = { lat, lon -> focus = Focus(lat, lon, (focus?.seq ?: 0) + 1) }
@@ -262,8 +296,13 @@ fun MapScreen(account: Account, onSetup: () -> Unit, onProfile: () -> Unit) {
                         ActionRow(account, until) { messages.trySend(LiveMessage("members")) }
                     }
                     items(members, key = { "m${it.id}" }) { member ->
-                        MemberRow(member, places, member.id == account.memberId, tick) {
-                            member.position?.let { show(it.lat, it.lon) }
+                        val me = member.id == account.memberId
+                        Column {
+                            MemberRow(member, places, me, tick) {
+                                selected = if (selected == member.id) null else member.id
+                                member.position?.let { show(it.lat, it.lon) }
+                            }
+                            if (selected == member.id) MemberActions(account, member, me) { history = member.id }
                         }
                     }
                 } else if (places.isEmpty()) {
@@ -283,10 +322,11 @@ fun MapScreen(account: Account, onSetup: () -> Unit, onProfile: () -> Unit) {
             }
         }
     }
-    val status = error ?: if (live) "Live" else "Aktualisiert jede Minute"
+    val loaded = remember(loadedAt, tick) { loadedAt?.let { age(it) } }
+    val status = listOfNotNull(error ?: if (live) "Live" else "Verzögert", loaded?.let { "Stand $it" }).joinToString(" · ")
     val mapArea: @Composable (Int, Modifier) -> Unit = { inset, modifier ->
         Box(modifier.clipToBounds()) {
-            CircleMap(members, places, focus, mapStyle, inset, Modifier.fillMaxSize())
+            CircleMap(members, places, focus, mapStyle, inset, Modifier.fillMaxSize(), spot)
             Surface(
                 Modifier.align(Alignment.TopStart).statusBarsPadding().padding(12.dp),
                 shape = MaterialTheme.shapes.large,
@@ -299,6 +339,23 @@ fun MapScreen(account: Account, onSetup: () -> Unit, onProfile: () -> Unit) {
                         style = MaterialTheme.typography.bodySmall,
                         color = if (error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+            }
+            spot?.let {
+                Surface(
+                    Modifier.align(Alignment.TopStart).statusBarsPadding().padding(start = 12.dp, top = 88.dp, end = 72.dp),
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.tertiaryContainer,
+                    shadowElevation = 3.dp,
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            it.title,
+                            Modifier.weight(1f, fill = false).padding(start = 16.dp, top = 8.dp, bottom = 8.dp),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        IconButton(onClick = onSpotClosed) { Icon(Icons.Default.Close, "Markierung entfernen") }
+                    }
                 }
             }
             Column(
@@ -371,7 +428,8 @@ private val transparentRow
 private fun MemberRow(member: Member, places: List<Place>, me: Boolean, tick: Int, onClick: () -> Unit) {
     val context = LocalContext.current
     val position = member.position
-    val (headline, details) = remember(member, places, tick) { memberStatus(member, places) }
+    val (headline, details) = remember(member, places, tick) { memberStatus(member, places, withAge = false) }
+    val paused = member.pausedUntil?.let(Format::parse)?.isAfter(Instant.now()) == true
     ListItem(
         modifier = Modifier.clickable(onClick = onClick),
         colors = transparentRow,
@@ -379,7 +437,8 @@ private fun MemberRow(member: Member, places: List<Place>, me: Boolean, tick: In
         headlineContent = { Text(if (me) "${member.name} (du)" else member.name, fontWeight = FontWeight.SemiBold) },
         supportingContent = {
             Column {
-                Text(headline, color = MaterialTheme.colorScheme.onSurface)
+                if (headline.isNotEmpty()) Text(headline, color = MaterialTheme.colorScheme.onSurface)
+                if (position != null && !paused) FreshnessLine(Format.parse(position.time), tick)
                 details?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
             }
         },
@@ -391,6 +450,47 @@ private fun MemberRow(member: Member, places: List<Place>, me: Boolean, tick: In
             }
         },
     )
+}
+
+/** "Live · vor 12 s" with a coloured dot; [tick] redraws it every second. */
+@Composable
+private fun FreshnessLine(at: Instant, tick: Int) {
+    val now = remember(at, tick) { Instant.now() }
+    val state = freshness(at, now)
+    val colour = when (state) {
+        Freshness.LIVE -> Brand.good
+        Freshness.DELAYED -> Brand.amber
+        Freshness.STALE -> MaterialTheme.colorScheme.outline
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(Modifier.size(8.dp).background(colour, CircleShape))
+        Text("${state.label} · ${age(at, now)}", style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+/** Shown under a person after tapping them. */
+@Composable
+private fun MemberActions(account: Account, member: Member, me: Boolean, onHistory: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    fun toast(text: String) = Toast.makeText(context, text, Toast.LENGTH_LONG).show()
+    Row(Modifier.padding(start = 84.dp, end = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilledTonalButton(onClick = onHistory) { ButtonLabel("Verlauf") }
+        if (!me) {
+            OutlinedButton(onClick = {
+                scope.launch {
+                    runCatching { Api.locate(account, member.id) }
+                        .onSuccess {
+                            toast(
+                                if (it > 0) "Angefragt. Die Position von ${member.name} kommt gleich."
+                                else "Das Handy von ${member.name} lässt sich gerade nicht wecken.",
+                            )
+                        }
+                        .onFailure { toast(it.localizedMessage ?: "Server nicht erreichbar") }
+                }
+            }) { ButtonLabel("Jetzt orten") }
+        }
+    }
 }
 
 /** Hands the destination to the navigation or map app of the phone. */
@@ -504,7 +604,7 @@ private fun InviteDialog(account: Account, onClose: () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onClose,
-        title = { Text("Person einladen") },
+        title = { Text(if (invite == null) "Person einladen" else "Einladung für ${name.trim()}") },
         text = {
             val result = invite
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
