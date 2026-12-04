@@ -52,6 +52,7 @@ test("Verwaltung nur mit Passwort", async () => {
   const wrong = { authorization: `Basic ${Buffer.from("admin:falsch").toString("base64")}` };
   assert.equal((await call("POST", "/api/admin/invites", wrong, { name: "X" })).statusCode, 401);
   assert.equal((await call("GET", "/gibt-es-nicht")).statusCode, 404);
+  assert.equal((await call("GET", "/")).headers.location, "/admin");
 });
 
 test("Einladung, Positionen, Live-Meldung, Sperre", async () => {

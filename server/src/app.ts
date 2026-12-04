@@ -30,6 +30,8 @@ export async function buildApp(config: Config) {
     }
   });
 
+  app.get("/", async (_request, reply) => reply.redirect("/admin"));
+
   await app.register(apiRoutes(config));
   await app.register(adminRoutes(config));
   return app;
