@@ -21,8 +21,8 @@ android {
         applicationId = "ch.rolfwalker.circle"
         minSdk = 29
         targetSdk = 36
-        versionCode = 2026120402
-        versionName = "0.2"
+        versionCode = 2026120403
+        versionName = "0.2.1"
         // All target phones (Samsung, Oppo) are 64-bit ARM; keeps the map library small.
         ndk { abiFilters += "arm64-v8a" }
     }
@@ -43,7 +43,7 @@ android {
             // MapLibre and the code scanner bring their own keep rules.
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             if (keystoreProps.isNotEmpty()) signingConfig = signingConfigs.getByName("release")
         }
     }

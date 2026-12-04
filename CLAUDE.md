@@ -15,4 +15,6 @@ Standort-App für die Familie (Android, später Galaxy Watch) mit eigenem Server
 - **Jeder Push auf GitHub bekommt ein Release mit APK und `icon.png`** (Vorgabe Rolf): nach dem Push
   `sh android/scripts/release.sh`. Vorher `versionCode` erhöhen und committen. `icon.png` erzeugt
   `scripts/make-icon.swift` (bei Icon-Änderungen mit dem Vektor-Icon nachziehen), sie liegt nicht im Repo.
+- Vor jedem Release die **verkleinerte** Release-APK im Emulator prüfen, inklusive «QR-Code scannen»
+  (R8 kann Bibliotheken zerlegen, die im Debug-Build laufen; Regeln in `android/app/proguard-rules.pro`).
 - Installation auf dem Host macht Rolf selbst (docker-compose.yml, .env).
