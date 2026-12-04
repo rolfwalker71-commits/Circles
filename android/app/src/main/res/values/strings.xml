@@ -1,0 +1,8 @@
+<resources>
+    <string name="widget_members">Mitglieder</string>
+    <string name="widget_members_description">Wo alle sind, mit Akku und Zeit</string>
+    <string name="widget_person">Person</string>
+    <string name="widget_person_description">Eine ausgewählte Person</string>
+    <string name="widget_actions">Schnellknöpfe</string>
+    <string name="widget_actions_description">Angekommen, Pause und SOS</string>
+</resources>

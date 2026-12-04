@@ -53,6 +53,8 @@ Stand 04.12.2026. Nur wenn jemand bewusst sagt, dass er dorthin navigiert.
 
 **Etappe 2 umgesetzt** (04.12.2026): Meldungen, SOS, Check-in, Akkuwarnung, Pause.
 
+**Aus Etappe 3 umgesetzt** (04.12.2026): die Widgets Mitglieder, Person und Schnellknöpfe.
+
 ## 3. Widgets
 
 | Widget | Inhalt | Etappe |

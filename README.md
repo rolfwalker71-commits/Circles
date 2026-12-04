@@ -60,10 +60,20 @@ spätestens etwa nach 15 min). Für sofortige Meldungen:
 
 In der `.env` ist dafür nichts einzutragen. Die Push-Nachricht enthält weder Namen noch Positionen.
 
+## Widgets
+
+Drei Widgets für den Startbildschirm: **Mitglieder** (wo alle sind, mit Akku und Zeit), **Person** (eine
+ausgewählte Person) und **Schnellknöpfe** (Angekommen, Pause, SOS mit derselben Abbruchfrist wie in der App).
+Sie werden bei Meldungen per Push, während der eigenen Bewegung höchstens einmal pro Minute, sonst etwa alle
+15 min und mit dem Knopf «Aktualisieren» erneuert.
+
 ## Verwaltung
 
 `https://circles.rolfwalker.ch/admin`, Benutzer `admin`, Passwort aus `ADMIN_PASSWORD`.
 Dort Personen einladen (QR-Code), weitere Geräte hinzufügen, Geräte sperren.
+
+Die Mitgliederliste zeigt das in der App gewählte Profilbild. Beim Einladen steht der Name über dem QR-Code
+und im Bild selbst, damit mehrere kopierte oder gespeicherte Codes unterscheidbar bleiben.
 
 ## Backup
 

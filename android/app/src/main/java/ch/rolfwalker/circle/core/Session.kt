@@ -28,6 +28,15 @@ class Session(context: Context) {
         get() = prefs.getInt("lastEventId", 0)
         set(value) = prefs.edit().putInt("lastEventId", value).apply()
 
+    /** Last loaded circle as JSON, for the widgets. Removed with the login. */
+    var circleCache: String?
+        get() = prefs.getString("circle", null)
+        set(value) = prefs.edit().putString("circle", value).apply()
+
+    var circleCachedAt: Long
+        get() = prefs.getLong("circleAt", 0)
+        set(value) = prefs.edit().putLong("circleAt", value).apply()
+
     private fun load(): Account? {
         val token = prefs.getString("token", null) ?: return null
         return Account(prefs.getString("server", "")!!, token, prefs.getInt("memberId", 0), prefs.getString("role", "member")!!)

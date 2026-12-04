@@ -17,6 +17,7 @@ import androidx.work.WorkerParameters
 import ch.rolfwalker.circle.circle
 import ch.rolfwalker.circle.core.Uploader
 import ch.rolfwalker.circle.notify.Notifier
+import ch.rolfwalker.circle.widget.Widgets
 import java.util.concurrent.TimeUnit
 
 object Tracking {
@@ -57,6 +58,7 @@ class Watchdog(context: Context, params: WorkerParameters) : CoroutineWorker(con
             Tracking.stop(applicationContext)
         } else {
             Notifier.sync(applicationContext.circle)
+            Widgets.refresh(applicationContext)
             if (Tracking.hasBackgroundLocation(applicationContext)) Tracking.start(applicationContext)
         }
         return Result.success()

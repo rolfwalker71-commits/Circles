@@ -21,9 +21,36 @@ async function run(action) {
   }
 }
 
+// The name is drawn into the picture itself, so a copied or saved code still says whom it is for.
+async function labelled(qr, name, until) {
+  const code = new Image();
+  code.src = qr;
+  await code.decode();
+  const canvas = document.createElement("canvas");
+  canvas.width = code.width;
+  canvas.height = code.height + 76;
+  const draw = canvas.getContext("2d");
+  draw.fillStyle = "#fff";
+  draw.fillRect(0, 0, canvas.width, canvas.height);
+  draw.drawImage(code, 0, 0);
+  draw.fillStyle = "#000";
+  draw.textAlign = "center";
+  const width = canvas.width - 24;
+  draw.font = "bold 26px system-ui, sans-serif";
+  draw.fillText(`Circle für ${name}`, canvas.width / 2, code.height + 28, width);
+  draw.font = "16px system-ui, sans-serif";
+  draw.fillText(`Einmal gültig bis ${until}`, canvas.width / 2, code.height + 58, width);
+  return canvas.toDataURL("image/png");
+}
+
 async function invite(body) {
   const result = await api("/api/admin/invites", { method: "POST", body: JSON.stringify(body) });
-  $("qr").src = result.qr;
+  const image = await labelled(result.qr, result.name, when(result.expiresAt));
+  $("for").textContent = `Einladung für ${result.name}`;
+  $("qr").src = image;
+  $("qr").alt = `QR-Code der Einladung für ${result.name}`;
+  $("save").href = image;
+  $("save").download = `Circle-Einladung ${result.name.replace(/[\\/:*?"<>|]/g, "-")}.png`;
   $("link").textContent = result.link;
   $("expires").textContent = `Einmal gültig bis ${when(result.expiresAt)}`;
   $("invite").hidden = false;
@@ -38,6 +65,20 @@ function button(label, action) {
   return element;
 }
 
+function face(member) {
+  if (member.avatar) {
+    const image = document.createElement("img");
+    image.src = `/admin/avatars/${member.avatar}`;
+    image.alt = "";
+    image.className = "face";
+    return image;
+  }
+  const initial = text("span", member.name.slice(0, 1).toUpperCase());
+  initial.className = "face";
+  initial.setAttribute("aria-hidden", "true");
+  return initial;
+}
+
 function text(tag, value) {
   const element = document.createElement(tag);
   element.textContent = value;
@@ -50,6 +91,7 @@ async function load() {
     ...members.map((member) => {
       const item = document.createElement("li");
       item.append(
+        face(member),
         text("strong", member.name),
         ` (${member.role === "admin" ? "Verwalter" : "Mitglied"}) `,
         button("Neues Gerät", () => invite({ memberId: member.id })),

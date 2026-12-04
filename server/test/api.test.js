@@ -57,6 +57,11 @@ test("Verwaltung nur mit Passwort", async () => {
   assert.equal((await call("POST", "/api/admin/invites", wrong, { name: "X" })).statusCode, 401);
   assert.equal((await call("GET", "/gibt-es-nicht")).statusCode, 404);
   assert.equal((await call("GET", "/")).headers.location, "/admin");
+  const picture = await call("GET", "/admin/avatars/f1", admin);
+  assert.equal(picture.statusCode, 200);
+  assert.equal(picture.headers["content-type"], "image/webp");
+  assert.equal((await call("GET", "/admin/avatars/f1")).statusCode, 401);
+  assert.equal((await call("GET", "/admin/avatars/f9", admin)).statusCode, 404);
 });
 
 test("Einladung, Positionen, Live-Meldung, Sperre", async () => {
@@ -98,6 +103,7 @@ test("Einladung, Positionen, Live-Meldung, Sperre", async () => {
 test("Zweites Gerät und Löschfrist", async () => {
   const dora = await join("Dora");
   const invite = (await call("POST", "/api/admin/invites", admin, { memberId: dora.memberId })).json();
+  assert.equal(invite.name, "Dora");
   const second = (await call("POST", "/api/join", {}, { code: invite.code })).json();
   assert.equal(second.memberId, dora.memberId);
   await call("POST", "/api/positions", bearer(second.token), { positions: [position(-2 * 86400)] });

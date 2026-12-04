@@ -37,6 +37,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import ch.rolfwalker.circle.core.Place
 import ch.rolfwalker.circle.core.placeAt
+import ch.rolfwalker.circle.core.memberStatus
+import ch.rolfwalker.circle.widget.Widgets
 import android.content.Intent
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -142,6 +144,7 @@ fun MapScreen(account: Account, onSetup: () -> Unit, onProfile: () -> Unit) {
                         val loaded = Api.circle(account)
                         state = loaded
                         error = null
+                        Widgets.publish(context, loaded)
                         // A pause may have been started or ended on another device.
                         val until = Format.millis(loaded.members.firstOrNull { it.id == loaded.me }?.pausedUntil)
                         if (until != context.circle.session.pausedUntil) {
@@ -241,7 +244,9 @@ fun MapScreen(account: Account, onSetup: () -> Unit, onProfile: () -> Unit) {
                             selected = tab == index,
                             onClick = { tab = index },
                             shape = SegmentedButtonDefaults.itemShape(index, 2),
-                        ) { Text(label) }
+                            // No check mark: the fill shows the selection and large fonts need the width.
+                            icon = {},
+                        ) { ButtonLabel(label) }
                     }
                 }
                 if (tab == 1) {
@@ -366,23 +371,7 @@ private val transparentRow
 private fun MemberRow(member: Member, places: List<Place>, me: Boolean, tick: Int, onClick: () -> Unit) {
     val context = LocalContext.current
     val position = member.position
-    val (headline, details) = remember(member, places, tick) {
-        val paused = Format.millis(member.pausedUntil).takeIf { it > System.currentTimeMillis() }
-        if (paused != null) {
-            "Pausiert bis ${Format.clock(Instant.ofEpochMilli(paused))}" to
-                position?.let { "Letzter Standort ${Format.ago(Format.parse(it.time), Instant.now())}" }
-        } else if (position == null) {
-            "Noch kein Standort" to null
-        } else {
-            val at = placeAt(position, places)?.name
-            val moving = position.speed?.takeIf { it > 1.5f }?.let { "Unterwegs, ${(it * 3.6).toInt()} km/h" }
-            val ago = Format.ago(Format.parse(position.time), Instant.now())
-            listOfNotNull(at ?: moving, ago).joinToString(" · ") to listOfNotNull(
-                position.battery?.let { "Akku $it %" + if (position.charging == true) ", lädt" else "" },
-                "± ${position.accuracy.toInt()} m",
-            ).joinToString(" · ")
-        }
-    }
+    val (headline, details) = remember(member, places, tick) { memberStatus(member, places) }
     ListItem(
         modifier = Modifier.clickable(onClick = onClick),
         colors = transparentRow,

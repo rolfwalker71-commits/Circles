@@ -18,7 +18,7 @@ object Brand {
     val good = Color(0xFF2E9E6B)
 }
 
-private val light = lightColorScheme(
+internal val lightColors = lightColorScheme(
     primary = Brand.pine,
     onPrimary = Color.White,
     primaryContainer = Color(0xFFCDEBE0),
@@ -31,6 +31,7 @@ private val light = lightColorScheme(
     background = Color(0xFFF7FAF9),
     surface = Color(0xFFF7FAF9),
     onSurface = Color(0xFF14221E),
+    surfaceVariant = Color(0xFFE2ECE8),
     onSurfaceVariant = Color(0xFF4A5B55),
     surfaceContainerLowest = Color.White,
     surfaceContainerLow = Color.White,
@@ -41,7 +42,7 @@ private val light = lightColorScheme(
     outlineVariant = Color(0xFFC7D6D0),
 )
 
-private val dark = darkColorScheme(
+internal val darkColors = darkColorScheme(
     primary = Color(0xFF7FD1B9),
     onPrimary = Color(0xFF00382B),
     primaryContainer = Color(0xFF145141),
@@ -54,6 +55,7 @@ private val dark = darkColorScheme(
     background = Color(0xFF101916),
     surface = Color(0xFF101916),
     onSurface = Color(0xFFE2ECE8),
+    surfaceVariant = Color(0xFF293A33),
     onSurfaceVariant = Color(0xFFB4C5BE),
     surfaceContainerLowest = Color(0xFF0B120F),
     surfaceContainerLow = Color(0xFF17221E),
@@ -67,7 +69,7 @@ private val dark = darkColorScheme(
 @Composable
 fun CircleTheme(content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = if (isSystemInDarkTheme()) dark else light,
+        colorScheme = if (isSystemInDarkTheme()) darkColors else lightColors,
         shapes = Shapes(
             small = RoundedCornerShape(10.dp),
             medium = RoundedCornerShape(16.dp),

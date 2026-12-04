@@ -4,6 +4,7 @@ import android.content.Context
 import ch.rolfwalker.circle.CircleApp
 import ch.rolfwalker.circle.circle
 import ch.rolfwalker.circle.core.Api
+import ch.rolfwalker.circle.widget.Widgets
 import com.google.firebase.FirebaseApp
 import com.google.firebase.messaging.FirebaseMessaging
 import com.google.firebase.messaging.FirebaseMessagingService
@@ -36,6 +37,9 @@ class PushService : FirebaseMessagingService() {
     }
 
     override fun onMessageReceived(message: RemoteMessage) {
-        runBlocking { Notifier.sync(circle) }
+        runBlocking {
+            Notifier.sync(circle)
+            Widgets.refresh(circle)
+        }
     }
 }

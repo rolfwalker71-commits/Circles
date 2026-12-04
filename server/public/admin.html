@@ -13,6 +13,8 @@
   small { opacity: .7; display: block; }
   #invite img { max-width: 100%; background: #fff; }
   code { word-break: break-all; }
+  .face { width: 2.5rem; height: 2.5rem; border-radius: 50%; vertical-align: middle; margin-right: .5rem; }
+  span.face { display: inline-grid; place-items: center; background: #1f6f5c; color: #fff; font-weight: 700; }
 </style>
 </head>
 <body>
@@ -27,8 +29,10 @@
   <button>Einladung erstellen</button>
 </form>
 <section id="invite" hidden>
+  <h3 id="for"></h3>
   <p id="expires"></p>
-  <img id="qr" alt="QR-Code der Einladung">
+  <img id="qr" alt="">
+  <p><a id="save">Bild speichern</a></p>
   <p><code id="link"></code></p>
 </section>
 <p id="error" role="alert"></p>

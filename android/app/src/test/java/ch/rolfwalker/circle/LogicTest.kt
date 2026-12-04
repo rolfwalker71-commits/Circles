@@ -1,5 +1,8 @@
 package ch.rolfwalker.circle
 
+import java.time.Instant
+import ch.rolfwalker.circle.core.memberStatus
+import ch.rolfwalker.circle.core.Member
 import ch.rolfwalker.circle.core.Format
 import ch.rolfwalker.circle.core.JoinLink
 import ch.rolfwalker.circle.core.Place
@@ -73,5 +76,15 @@ class LogicTest {
         assertEquals("Anna ist gut angekommen", eventTitle(base.copy(kind = "checkin", placeName = null)))
         assertEquals("Akku von Anna ist fast leer (12 %)", eventTitle(base.copy(kind = "battery", battery = 12)))
         assertEquals("SOS von Anna", eventTitle(base.copy(kind = "sos")))
+    }
+
+    @Test
+    fun statusOfMembers() {
+        val now = Instant.parse("2026-12-04T07:00:00Z")
+        val place = Place(1, "Arbeit", "work", 47.0, 8.0, 150)
+        val at = Member(1, "Anna", "member", position = Position("2026-12-04T06:59:30Z", 47.0, 8.0, 5f, battery = 40))
+        assertEquals("Arbeit · gerade eben", memberStatus(at, listOf(place), now).first)
+        assertEquals("Noch kein Standort", memberStatus(Member(2, "Ben", "member"), listOf(place), now).first)
+        assertTrue(memberStatus(at.copy(pausedUntil = "2026-12-04T08:00:00Z"), listOf(place), now).first.startsWith("Pausiert bis"))
     }
 }

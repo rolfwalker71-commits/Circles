@@ -1,8 +1,13 @@
 package ch.rolfwalker.circle.ui
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.foundation.text.TextAutoSize
+import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -31,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ch.rolfwalker.circle.circle
 import ch.rolfwalker.circle.core.Account
@@ -65,31 +71,34 @@ fun ActionRow(account: Account, pausedUntil: Long, onChanged: () -> Unit) {
     fun pause(minutes: Int) {
         pausing = false
         scope.launch {
-            runCatching { Api.pause(account, minutes) }
-                .onSuccess {
-                    context.circle.session.pausedUntil = Format.millis(it)
-                    TrackingService.running?.refresh()
-                    onChanged()
-                }
+            runCatching { applyPause(context, account, minutes) }
+                .onSuccess { onChanged() }
                 .onFailure { toast("Das hat nicht geklappt: ${it.localizedMessage}") }
         }
     }
 
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilledTonalButton(onClick = { report("checkin", "Alle wissen jetzt, dass du angekommen bist.") }, Modifier.weight(1.4f)) {
-            Text("Angekommen", maxLines = 1)
-        }
-        OutlinedButton(onClick = { if (paused) pause(0) else pausing = true }, Modifier.weight(1f)) {
-            Text(if (paused) "Weiter" else "Pause", maxLines = 1)
-        }
+        // Narrow phones and large fonts: little padding, never a second line.
+        val tight = PaddingValues(horizontal = 8.dp)
+        FilledTonalButton(
+            onClick = { report("checkin", "Alle wissen jetzt, dass du angekommen bist.") },
+            modifier = Modifier.weight(1.4f),
+            contentPadding = tight,
+        ) { ButtonLabel("Angekommen") }
+        OutlinedButton(
+            onClick = { if (paused) pause(0) else pausing = true },
+            modifier = Modifier.weight(1f),
+            contentPadding = tight,
+        ) { ButtonLabel(if (paused) "Weiter" else "Pause") }
         Button(
             onClick = { sos = true },
             colors = ButtonDefaults.buttonColors(
                 containerColor = MaterialTheme.colorScheme.error,
                 contentColor = MaterialTheme.colorScheme.onError,
             ),
-            modifier = Modifier.weight(0.8f),
-        ) { Text("SOS", fontWeight = FontWeight.Bold) }
+            // As wide as its label, so "SOS" can never be broken apart; the others share the rest.
+            contentPadding = PaddingValues(horizontal = 18.dp),
+        ) { Text("SOS", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
     }
 
     if (sos) {
@@ -99,27 +108,49 @@ fun ActionRow(account: Account, pausedUntil: Long, onChanged: () -> Unit) {
         }
     }
 
-    if (pausing) {
-        AlertDialog(
-            onDismissRequest = { pausing = false },
-            title = { Text("Standort pausieren") },
-            text = {
-                Column {
-                    Text("Die anderen sehen, dass du pausierst. Deine Ortung läuft danach von selbst weiter.")
-                    listOf("1 Stunde" to 60, "4 Stunden" to 240, "8 Stunden" to 480).forEach { (label, minutes) ->
-                        TextButton(onClick = { pause(minutes) }) { Text(label) }
-                    }
+    if (pausing) PauseDialog(onPick = ::pause, onCancel = { pausing = false })
+}
+
+/** One line that shrinks before it is cut off: narrow phones with a large system font. */
+@Composable
+internal fun ButtonLabel(text: String) {
+    val max = LocalTextStyle.current.fontSize
+    Text(
+        text,
+        maxLines = 1,
+        softWrap = false,
+        overflow = TextOverflow.Ellipsis,
+        autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = max),
+    )
+}
+
+/** Starts or ends (0 minutes) a pause on the server and applies it to the location service. */
+internal suspend fun applyPause(context: Context, account: Account, minutes: Int) {
+    context.circle.session.pausedUntil = Format.millis(Api.pause(account, minutes))
+    TrackingService.running?.refresh()
+}
+
+@Composable
+internal fun PauseDialog(onPick: (Int) -> Unit, onCancel: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text("Standort pausieren") },
+        text = {
+            Column {
+                Text("Die anderen sehen, dass du pausierst. Deine Ortung läuft danach von selbst weiter.")
+                listOf("1 Stunde" to 60, "4 Stunden" to 240, "8 Stunden" to 480).forEach { (label, minutes) ->
+                    TextButton(onClick = { onPick(minutes) }) { Text(label) }
                 }
-            },
-            confirmButton = {},
-            dismissButton = { TextButton(onClick = { pausing = false }) { Text("Abbrechen") } },
-        )
-    }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onCancel) { Text("Abbrechen") } },
+    )
 }
 
 /** Counts down five seconds so that a tap by accident can still be taken back. */
 @Composable
-private fun SosDialog(onCancel: () -> Unit, onSend: () -> Unit) {
+internal fun SosDialog(onCancel: () -> Unit, onSend: () -> Unit) {
     var seconds by remember { mutableIntStateOf(5) }
     LaunchedEffect(Unit) {
         while (seconds > 0) {

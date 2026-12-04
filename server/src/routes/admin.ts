@@ -27,6 +27,17 @@ export function adminRoutes(config: Config) {
       reply.type("text/javascript; charset=utf-8").send(await asset("admin.js")),
     );
 
+    // The same drawn faces the app bundles, so the list shows what each person picked.
+    app.get<{ Params: { id: string } }>(
+      "/admin/avatars/:id",
+      { schema: { params: { type: "object", properties: { id: { type: "string", pattern: "^[fm][1-9]$" } } } } },
+      async (request, reply) => {
+        const image = await readFile(new URL(`../../public/avatars/${request.params.id}.webp`, import.meta.url)).catch(() => null);
+        if (!image) return reply.code(404).send({ error: "Bild nicht gefunden" });
+        return reply.type("image/webp").header("Cache-Control", "private, max-age=86400").send(image);
+      },
+    );
+
     app.get("/api/admin/members", async () => ({ members: await listMembers(await circleId()) }));
 
     app.post<{ Body: InviteRequest }>("/api/admin/invites", { schema: { body: inviteBody } }, async (request, reply) => {

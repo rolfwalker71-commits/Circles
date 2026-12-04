@@ -22,6 +22,7 @@ import ch.rolfwalker.circle.R
 import ch.rolfwalker.circle.circle
 import ch.rolfwalker.circle.core.Format
 import ch.rolfwalker.circle.notify.Notifier
+import ch.rolfwalker.circle.widget.Widgets
 import ch.rolfwalker.circle.core.Position
 import ch.rolfwalker.circle.core.Uploader
 import ch.rolfwalker.circle.ui.MainActivity
@@ -128,6 +129,7 @@ class TrackingService : Service() {
             } else if (System.currentTimeMillis() - lastSync > 60_000) {
                 lastSync = System.currentTimeMillis()
                 Notifier.sync(circle)
+                Widgets.refresh(circle)
             }
         }
     }
