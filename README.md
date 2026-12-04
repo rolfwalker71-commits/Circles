@@ -1,0 +1,70 @@
+# Circle
+
+Standort-App für die Familie mit eigenem Server. Konzept: [KONZEPT.md](KONZEPT.md)
+
+Stand: Server für Etappe 1. Die Android-App folgt.
+
+## Installation
+
+1. `docker-compose.yml` und `.env.example` auf den Docker-Host kopieren.
+2. `.env.example` nach `.env` kopieren, `POSTGRES_PASSWORD` und `ADMIN_PASSWORD` setzen.
+3. Falls das Image privat ist, einmalig an GHCR anmelden (GitHub-Token mit `read:packages`):
+   `docker login ghcr.io -u <GitHub-Benutzer>`
+4. `docker compose pull && docker compose up -d`
+5. Prüfen: `http://<Docker-Host>:5454/api/health`
+
+Aktualisieren: `docker compose pull && docker compose up -d`
+
+## Reverse Proxy (Nginx Proxy Manager)
+
+Domain `circles.rolfwalker.ch`, Schema `http`, Ziel IP des Docker-Hosts, Port `5454`,
+«Websockets Support» ein, Let's-Encrypt-Zertifikat, «Force SSL» ein.
+
+Port 5454 nicht direkt ins Internet weiterleiten: Der Server erwartet genau einen Proxy davor.
+
+## Einstellungen (`.env`)
+
+| Variable | Vorgabe | Bedeutung |
+|---|---|---|
+| `POSTGRES_PASSWORD` | Pflicht | Datenbankpasswort (wird beim ersten Start festgelegt) |
+| `ADMIN_PASSWORD` | Pflicht | Verwaltungsseite, mindestens 12 Zeichen |
+| `PUBLIC_URL` | `https://circles.rolfwalker.ch` | Adresse, die in den Einladungen steht |
+| `PORT` | `5454` | Port auf dem Docker-Host |
+| `CIRCLE_NAME` | `Familie` | Name des Kreises (nur beim ersten Start) |
+| `RETENTION_DAYS` | `30` | Aufbewahrung der Positionen in Tagen |
+| `INVITE_HOURS` | `24` | Gültigkeit einer Einladung in Stunden |
+| `TAG` | `latest` | Image-Version |
+
+## Verwaltung
+
+`https://circles.rolfwalker.ch/admin`, Benutzer `admin`, Passwort aus `ADMIN_PASSWORD`.
+Dort Personen einladen (QR-Code), weitere Geräte hinzufügen, Geräte sperren.
+
+## Backup
+
+Der Dienst `backup` legt täglich einen Abzug im Volume `circle-backups` ab (14 Tage).
+Das Volume liegt auf demselben Host; für den Ernstfall zusätzlich anderswo sichern.
+
+Wiederherstellen (überschreibt die Datenbank), Datum im Dateinamen anpassen:
+
+```bash
+docker compose stop server
+docker compose exec backup pg_restore --clean --if-exists -d circle /backups/circle-JJJJ-MM-TT.dump
+docker compose start server
+```
+
+## API
+
+| Methode und Pfad | Anmeldung | Zweck |
+|---|---|---|
+| `GET /api/health` | keine | Zustand |
+| `POST /api/join` | Einladungscode | `{code, model}` → `{token, memberId, role}` |
+| `GET /api/circle` | `Bearer` | Mitglieder mit letzter Position |
+| `POST /api/positions` | `Bearer` | `{positions: [{time, lat, lon, accuracy, speed?, battery?, charging?}]}` |
+| `POST /api/invites` | `Bearer`, Verwalter | `{name, role?}` oder `{memberId}` |
+| `GET /api/ws` (WebSocket) | `Bearer` | Meldungen `position` und `members` |
+
+## Entwicklung
+
+`npm install && npm test` im Ordner `server/`; braucht eine leere PostgreSQL-Datenbank
+(`PGHOST`, `PGUSER`, `PGDATABASE`).

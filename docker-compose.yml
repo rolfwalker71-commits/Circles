@@ -1,0 +1,68 @@
+# Installation:  cp .env.example .env  (Passwörter setzen)
+#                docker compose pull && docker compose up -d
+name: circle
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: circle
+      POSTGRES_DB: circle
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD fehlt in .env}
+    volumes:
+      - circle-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U circle -d circle"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  server:
+    image: ghcr.io/rolfwalker71-commits/circles:${TAG:-latest}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${PORT:-5454}:5454"
+    environment:
+      PGHOST: db
+      PGUSER: circle
+      PGDATABASE: circle
+      PGPASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD fehlt in .env}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?ADMIN_PASSWORD fehlt in .env}
+      PUBLIC_URL: ${PUBLIC_URL:-https://circles.rolfwalker.ch}
+      CIRCLE_NAME: ${CIRCLE_NAME:-Familie}
+      RETENTION_DAYS: ${RETENTION_DAYS:-30}
+      INVITE_HOURS: ${INVITE_HOURS:-24}
+
+  # Täglicher Datenbank-Abzug; Abzüge älter als 14 Tage werden entfernt.
+  backup:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      TZ: Europe/Zurich
+      PGHOST: db
+      PGUSER: circle
+      PGDATABASE: circle
+      PGPASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD fehlt in .env}
+    volumes:
+      - circle-backups:/backups
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        trap 'exit 0' TERM
+        while true; do
+          file=/backups/circle-$$(date +%Y-%m-%d).dump
+          if pg_dump -Fc -f "$$file.tmp"; then mv "$$file.tmp" "$$file"; else echo "Backup fehlgeschlagen"; fi
+          find /backups -name 'circle-*.dump' -mtime +14 -delete
+          sleep 86400 & wait $$!
+        done
+
+volumes:
+  circle-db:
+  circle-backups:

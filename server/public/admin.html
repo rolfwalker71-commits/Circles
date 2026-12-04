@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Circle – Verwaltung</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 40rem; margin: 2rem auto; padding: 0 1rem; }
+  input, select, button { font: inherit; padding: .4rem .6rem; }
+  form { display: flex; gap: .5rem; flex-wrap: wrap; }
+  li { margin-bottom: 1rem; }
+  small { opacity: .7; display: block; }
+  #invite img { max-width: 100%; background: #fff; }
+  code { word-break: break-all; }
+</style>
+</head>
+<body>
+<h1>Circle – Verwaltung</h1>
+<h2>Person einladen</h2>
+<form id="form">
+  <input id="name" placeholder="Name" maxlength="40" required>
+  <select id="role">
+    <option value="member">Mitglied</option>
+    <option value="admin">Verwalter</option>
+  </select>
+  <button>Einladung erstellen</button>
+</form>
+<section id="invite" hidden>
+  <p id="expires"></p>
+  <img id="qr" alt="QR-Code der Einladung">
+  <p><code id="link"></code></p>
+</section>
+<p id="error" role="alert"></p>
+<h2>Mitglieder</h2>
+<ul id="members"></ul>
+<script src="/admin/admin.js"></script>
+</body>
+</html>
