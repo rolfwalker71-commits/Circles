@@ -75,6 +75,7 @@ object Widgets {
         snapshot.value = read(context.circle)
         if (!snapshot.value.loggedIn) {
             MiniMap.delete(context)
+            PersonMaps.delete(context)
             Addresses.clear(context)
         }
         widgets.forEach { it.updateAll(context) }
@@ -90,12 +91,22 @@ object Widgets {
             redraw(context)
         }
         if (watch) WatchSync.send(context, state)
+        updateMaps(context, state)
         // Afterwards: rendering the map takes a moment, the lists should not wait for it.
         if (GlanceAppWidgetManager(context).getGlanceIds(MapWidget::class.java).isNotEmpty() && MiniMap.update(context, state)) {
             // A new time stamp makes the running widget read the new picture.
             snapshot.value = snapshot.value.copy(picture = System.currentTimeMillis())
             MapWidget().updateAll(context)
         }
+    }
+
+    /** Renders the maps behind the persons, if a widget shows them, and redraws those widgets. */
+    suspend fun updateMaps(context: Context, state: CircleState) {
+        val manager = GlanceAppWidgetManager(context)
+        val shown = listOf(MembersWidget(), PersonWidget()).filter { manager.getGlanceIds(it.javaClass).isNotEmpty() }
+        if (shown.isEmpty() || !PersonMaps.update(context, state)) return
+        snapshot.value = snapshot.value.copy(picture = System.currentTimeMillis())
+        shown.forEach { it.updateAll(context) }
     }
 
     /** Fetches the circle, but only if somebody looks at it on the home screen. */
@@ -135,11 +146,11 @@ private val colors = ColorProviders(light = lightColors, dark = darkColors)
 
 /** Common frame of all widgets: brand colours and a rounded background. */
 @Composable
-fun WidgetFrame(content: @Composable () -> Unit) {
+fun WidgetFrame(padding: Int = 12, content: @Composable () -> Unit) {
     GlanceTheme(colors) {
         Box(
             GlanceModifier.fillMaxSize().appWidgetBackground().cornerRadius(24.dp)
-                .background(GlanceTheme.colors.widgetBackground).padding(12.dp),
+                .background(GlanceTheme.colors.widgetBackground).padding(padding.dp),
         ) { content() }
     }
 }

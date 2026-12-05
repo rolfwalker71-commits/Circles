@@ -27,6 +27,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import ch.rolfwalker.circle.core.personLines
 import ch.rolfwalker.circle.core.parseRelease
 import ch.rolfwalker.circle.core.wanted
 
@@ -157,5 +158,32 @@ class LogicTest {
         assertTrue(wanted("departure", setOf("arrival")))
         // An alarm gets through even if something odd is stored.
         assertTrue(wanted("sos", setOf("sos")))
+    }
+
+    @Test
+    fun widgetLines() {
+        val zone = ZoneId.of("Europe/Zurich")
+        val now = Instant.parse("2026-12-05T09:00:00Z")
+        fun at(time: String, speed: Float = 0f, battery: Int = 66) =
+            Position(time, 47.3769, 8.5417, 10f, speed = speed, battery = battery)
+        val me = Member(1, "Anna", "admin", position = Position("2026-12-05T09:00:00Z", 47.3966, 8.5417, 10f))
+        val beat = Member(2, "Beat", "member", position = at("2026-12-05T08:59:00Z", speed = 14f))
+        val moving = personLines(beat, emptyList(), me, "Bahnhofplatz 7, Zürich", now, zone)
+        assertEquals("Unterwegs, 50 km/h", moving.headline)
+        assertEquals("Bahnhofplatz 7, Zürich", moving.street)
+        assertEquals("Live · 09:59", moving.status)
+        assertEquals("2.2 km", moving.distance)
+
+        // Old news: no speed, the street moves up, and no distance to oneself.
+        val old = personLines(me.copy(position = at("2026-12-05T07:00:00Z", speed = 14f, battery = 15)), emptyList(), me, "Seefeld, Zürich", now, zone)
+        assertEquals("Seefeld, Zürich", old.headline)
+        assertNull(old.street)
+        assertNull(old.distance)
+        assertTrue(old.batteryLow)
+
+        val paused = personLines(beat.copy(pausedUntil = "2026-12-05T10:00:00Z"), emptyList(), me, "Seefeld, Zürich", now, zone)
+        assertEquals("Pausiert bis 11:00", paused.headline)
+        assertNull(paused.street)
+        assertNull(paused.distance)
     }
 }

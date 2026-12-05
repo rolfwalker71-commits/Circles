@@ -120,10 +120,14 @@ fun PersonBadge(member: Member, size: Dp = 52.dp, modifier: Modifier = Modifier)
     }
 }
 
-/** The same badge as a bitmap for the map. */
-fun personMarker(context: Context, member: Member): Bitmap {
-    val density = context.resources.displayMetrics.density
-    val size = (56 * density).toInt()
+/**
+ * The same badge as a bitmap, [diameter] in dp. The ring shows the battery, or is one full circle in
+ * [ringColor] if given.
+ */
+fun personMarker(context: Context, member: Member, diameter: Int = 56, ringColor: Int? = null): Bitmap {
+    val size = (diameter * context.resources.displayMetrics.density).toInt()
+    // Everything is drawn for 56 dp and scales with the size.
+    val density = size / 56f
     val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -165,7 +169,10 @@ fun personMarker(context: Context, member: Member): Bitmap {
     val oval = RectF(inset, inset, size - inset, size - inset)
     canvas.drawArc(oval, 0f, 360f, false, ring)
     val battery = member.position?.battery
-    if (battery != null && !stale) {
+    if (ringColor != null) {
+        ring.color = ringColor
+        canvas.drawArc(oval, 0f, 360f, false, ring)
+    } else if (battery != null && !stale) {
         ring.color = batteryColor(battery).toArgb()
         canvas.drawArc(oval, -90f, battery * 3.6f, false, ring)
     }

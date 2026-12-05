@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Behind text lying on a map on a widget. -->
+    <color name="widget_panel">#E0F4FBF8</color>
+    <color name="widget_row">#FFE6F0EC</color>
+</resources>
