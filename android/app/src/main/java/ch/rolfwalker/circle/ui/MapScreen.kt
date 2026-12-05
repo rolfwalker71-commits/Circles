@@ -7,11 +7,12 @@ import ch.rolfwalker.circle.notify.Notifier
 import ch.rolfwalker.circle.notify.Push
 import ch.rolfwalker.circle.tracking.TrackingService
 import android.content.Context
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.WindowInsets
 import android.widget.Toast
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
@@ -21,18 +22,13 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Directions
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Layers
-import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.BottomSheetScaffold
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -41,7 +37,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import ch.rolfwalker.circle.core.Place
 import ch.rolfwalker.circle.core.placeAt
-import ch.rolfwalker.circle.core.memberStatus
 import ch.rolfwalker.circle.widget.Widgets
 import android.content.Intent
 import android.graphics.BitmapFactory
@@ -50,6 +45,7 @@ import android.util.Base64
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -58,6 +54,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -129,7 +126,6 @@ fun MapScreen(
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var editing by remember { mutableStateOf<Place?>(null) }
     var subscribing by remember { mutableStateOf<Place?>(null) }
-    var selected by remember { mutableStateOf<Int?>(null) }
     var history by rememberSaveable { mutableStateOf<Int?>(null) }
     // Messages from the live connection and from this screen; both trigger a reload.
     val messages = remember { Channel<LiveMessage>(Channel.UNLIMITED) }
@@ -239,6 +235,10 @@ fun MapScreen(
     }
 
     val members = state?.members.orEmpty()
+    // The others first: one's own position is the least interesting.
+    val people = members.sortedBy { it.id == account.memberId }
+    val pager = rememberPagerState { people.size }
+    val scope = rememberCoroutineScope()
     val places = state?.places.orEmpty()
 
     editing?.let { place ->
@@ -262,47 +262,47 @@ fun MapScreen(
         val here = members.firstOrNull { it.id == account.memberId }?.position
         editing = Place(name = "", icon = "home", lat = here?.lat ?: 46.8, lon = here?.lon ?: 8.2)
     }
+    // Swiping to somebody moves the map there; at the start it keeps showing everybody.
+    var swiped by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(pager.isScrollInProgress) { if (pager.isScrollInProgress) swiped = true }
+    androidx.compose.runtime.LaunchedEffect(pager.settledPage) {
+        if (swiped) people.getOrNull(pager.settledPage)?.position?.let { show(it.lat, it.lon) }
+    }
+    // Height of the strip, the card and the buttons, which differs with the font size. Only grows, so
+    // that the sheet does not move while swiping.
+    var summary by rememberSaveable { mutableIntStateOf(0) }
     val panel: @Composable (Modifier) -> Unit = { modifier ->
-        Column(modifier) {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                SingleChoiceSegmentedButtonRow(Modifier.weight(1f)) {
-                    listOf("Personen", "Favoriten").forEachIndexed { index, label ->
-                        SegmentedButton(
-                            selected = tab == index,
-                            onClick = { tab = index },
-                            shape = SegmentedButtonDefaults.itemShape(index, 2),
-                            // No check mark: the fill shows the selection and large fonts need the width.
-                            icon = {},
-                        ) { ButtonLabel(label) }
-                    }
-                }
-                if (tab == 1) {
-                    FilledTonalIconButton(onClick = addPlace) { Icon(Icons.Default.Add, "Favorit hinzufügen") }
-                } else if (account.role == "admin") {
-                    FilledTonalIconButton(onClick = { inviting = true }) { Icon(Icons.Default.PersonAdd, "Person einladen") }
-                }
-            }
-            LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(vertical = 8.dp)) {
-                if (tab == 0) {
-                    item {
+        LazyColumn(modifier, contentPadding = PaddingValues(bottom = 8.dp)) {
+            item {
+                // Everything above this edge is what the closed sheet shows.
+                Column(
+                    // Not before the circle is there: without the card it would be far too low.
+                    Modifier.onSizeChanged { if (tab == 0 && state != null && it.height > summary) summary = it.height },
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    val loadedState = state
+                    PeopleStrip(
+                        people, pager, account.memberId,
+                        places = tab == 1,
+                        onSelect = { index ->
+                            swiped = true
+                            // A second tap on the same person brings the map back to them.
+                            if (tab == 0 && index == pager.currentPage) people[index].position?.let { show(it.lat, it.lon) }
+                            else scope.launch { pager.scrollToPage(index) }
+                            tab = 0
+                        },
+                        onPlaces = { tab = 1 },
+                        onInvite = if (account.role == "admin") ({ inviting = true }) else null,
+                    )
+                    if (tab == 0) {
+                        if (loadedState != null) PersonPager(account, loadedState, people, pager, tick) { history = it.id }
                         val until = Format.millis(members.firstOrNull { it.id == account.memberId }?.pausedUntil)
                         ActionRow(account, until) { messages.trySend(LiveMessage("members")) }
                     }
-                    items(members, key = { "m${it.id}" }) { member ->
-                        val me = member.id == account.memberId
-                        Column {
-                            MemberRow(member, places, me, tick) {
-                                selected = if (selected == member.id) null else member.id
-                                member.position?.let { show(it.lat, it.lon) }
-                            }
-                            if (selected == member.id) MemberActions(account, member, me) { history = member.id }
-                        }
-                    }
-                } else if (places.isEmpty()) {
+                }
+            }
+            if (tab == 1) {
+                if (places.isEmpty()) {
                     item { EmptyPlaces(addPlace) }
                 } else {
                     items(places, key = { "p${it.id}" }) { place ->
@@ -314,6 +314,12 @@ fun MapScreen(
                             onNotify = { subscribing = place },
                             onEdit = { editing = place },
                         )
+                    }
+                    item {
+                        TextButton(onClick = addPlace, modifier = Modifier.padding(horizontal = 12.dp)) {
+                            Icon(Icons.Default.Add, null)
+                            Text("Favorit hinzufügen", Modifier.padding(start = 8.dp))
+                        }
                     }
                 }
             }
@@ -375,13 +381,24 @@ fun MapScreen(
             }
         } else {
             val height = maxHeight
-            val peek = height * 0.38f
-            val inset = with(LocalDensity.current) { peek.roundToPx() }
+            val density = LocalDensity.current
+            val handle = 20.dp
+            val bars = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+            val content = if (summary > 0) with(density) { summary.toDp() } else 270.dp
+            val peek = (content + handle + bars + 8.dp).coerceAtMost(height * 0.6f)
+            val inset = with(density) { peek.roundToPx() }
             BottomSheetScaffold(
                 sheetPeekHeight = peek,
-                sheetContent = { panel(Modifier.fillMaxWidth().heightIn(max = height * 0.8f).navigationBarsPadding()) },
+                // A fixed height: if it grew with the content, the sheet would jump open while loading or swiping.
+                sheetContent = { panel(Modifier.fillMaxWidth().height(height * 0.8f).navigationBarsPadding()) },
                 sheetContainerColor = MaterialTheme.colorScheme.surface,
                 sheetShadowElevation = 8.dp,
+                // Lower than the standard handle, which alone takes 48 dp.
+                sheetDragHandle = {
+                    Box(Modifier.fillMaxWidth().height(handle), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(32.dp, 4.dp).background(MaterialTheme.colorScheme.outlineVariant, CircleShape))
+                    }
+                },
             ) { mapArea(inset, Modifier.fillMaxSize()) }
         }
     }
@@ -420,37 +437,9 @@ private fun StyleButton(current: MapStyle, onStyle: (MapStyle) -> Unit) {
 private val transparentRow
     @Composable get() = ListItemDefaults.colors(containerColor = Color.Transparent)
 
-@Composable
-private fun MemberRow(member: Member, places: List<Place>, me: Boolean, tick: Int, onClick: () -> Unit) {
-    val context = LocalContext.current
-    val position = member.position
-    val (headline, details) = remember(member, places, tick) { memberStatus(member, places, withAge = false) }
-    val paused = member.pausedUntil?.let(Format::parse)?.isAfter(Instant.now()) == true
-    ListItem(
-        modifier = Modifier.clickable(onClick = onClick),
-        colors = transparentRow,
-        leadingContent = { PersonBadge(member) },
-        headlineContent = { Text(if (me) "${member.name} (du)" else member.name, fontWeight = FontWeight.SemiBold) },
-        supportingContent = {
-            Column {
-                if (headline.isNotEmpty()) Text(headline, color = MaterialTheme.colorScheme.onSurface)
-                if (position != null && !paused) FreshnessLine(Format.parse(position.time), tick)
-                details?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-            }
-        },
-        trailingContent = {
-            if (!me && position != null) {
-                FilledTonalIconButton(onClick = { navigate(context, position.lat, position.lon, member.name) }) {
-                    Icon(Icons.Default.Directions, "Route zu ${member.name}")
-                }
-            }
-        },
-    )
-}
-
 /** "Live · vor 12 s" with a coloured dot; [tick] redraws it every second. */
 @Composable
-private fun FreshnessLine(at: Instant, tick: Int) {
+internal fun FreshnessLine(at: Instant, tick: Int, more: String = "") {
     val now = remember(at, tick) { Instant.now() }
     val state = freshness(at, now)
     val colour = when (state) {
@@ -460,37 +449,15 @@ private fun FreshnessLine(at: Instant, tick: Int) {
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(Modifier.size(8.dp).background(colour, CircleShape))
-        Text("${state.label} · ${age(at, now)}", style = MaterialTheme.typography.bodySmall)
-    }
-}
-
-/** Shown under a person after tapping them. */
-@Composable
-private fun MemberActions(account: Account, member: Member, me: Boolean, onHistory: () -> Unit) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    fun toast(text: String) = Toast.makeText(context, text, Toast.LENGTH_LONG).show()
-    Row(Modifier.padding(start = 84.dp, end = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilledTonalButton(onClick = onHistory) { ButtonLabel("Verlauf") }
-        if (!me) {
-            OutlinedButton(onClick = {
-                scope.launch {
-                    runCatching { Api.locate(account, member.id) }
-                        .onSuccess {
-                            toast(
-                                if (it > 0) "Angefragt. Die Position von ${member.name} kommt gleich."
-                                else "Das Handy von ${member.name} lässt sich gerade nicht wecken.",
-                            )
-                        }
-                        .onFailure { toast(it.localizedMessage ?: "Server nicht erreichbar") }
-                }
-            }) { ButtonLabel("Jetzt orten") }
-        }
+        Text(
+            listOf(state.label, age(at, now), more).filter { it.isNotEmpty() }.joinToString(" · "),
+            style = MaterialTheme.typography.bodySmall,
+        )
     }
 }
 
 /** Hands the destination to the navigation or map app of the phone. */
-private fun navigate(context: Context, lat: Double, lon: Double, label: String) {
+internal fun navigate(context: Context, lat: Double, lon: Double, label: String) {
     val uri = Uri.parse("geo:$lat,$lon?q=$lat,$lon(${Uri.encode(label)})")
     try {
         context.startActivity(Intent(Intent.ACTION_VIEW, uri))

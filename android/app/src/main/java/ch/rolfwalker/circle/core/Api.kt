@@ -28,9 +28,16 @@ object Api {
     @Serializable private data class JoinBody(val code: String, val model: String)
     @Serializable private data class PositionsBody(val positions: List<Position>)
     @Serializable private data class InviteBody(val name: String, val role: String)
-    @Serializable private data class ErrorBody(val error: String? = null)
+    @Serializable private data class ErrorBody(val error: String? = null, val message: String? = null)
 
     @Serializable private data class PlaceBody(val name: String, val icon: String, val lat: Double, val lon: Double, val radius: Int)
+
+    /** The server answers an address it does not know with "Route GET:… not found": it is older than the app. */
+    internal fun errorText(status: Int, error: String?, message: String?): String = when {
+        status == 404 && message?.startsWith("Route ") == true ->
+            "Dafür ist der Server noch zu alt. Bitte den Server aktualisieren."
+        else -> error ?: "Serverfehler $status"
+    }
 
     private suspend fun call(
         url: String,
@@ -45,8 +52,8 @@ object Api {
         client.newCall(request).execute().use { response ->
             val text = response.body.string()
             if (!response.isSuccessful) {
-                val message = runCatching { json.decodeFromString<ErrorBody>(text).error }.getOrNull()
-                throw ApiException(response.code, message ?: "Serverfehler ${response.code}")
+                val body = runCatching { json.decodeFromString<ErrorBody>(text) }.getOrNull()
+                throw ApiException(response.code, errorText(response.code, body?.error, body?.message))
             }
             text
         }

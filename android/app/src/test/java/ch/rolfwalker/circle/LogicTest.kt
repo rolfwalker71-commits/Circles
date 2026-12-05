@@ -186,4 +186,35 @@ class LogicTest {
         assertNull(paused.street)
         assertNull(paused.distance)
     }
+
+    @Test fun factsOfAPerson() {
+        val zone = java.time.ZoneId.of("Europe/Zurich")
+        val now = java.time.Instant.parse("2026-12-05T12:00:00Z")
+        val from = now.minusSeconds(86_400)
+        val position = ch.rolfwalker.circle.core.Position("2026-12-05T11:59:00Z", 47.0, 8.0, 12f, 0f, 80, false)
+        val bea = ch.rolfwalker.circle.core.Member(2, "Bea", "member", position = position)
+        val recent = listOf(
+            ch.rolfwalker.circle.core.Segment("trip", "2026-12-05T07:00:00Z", "2026-12-05T07:30:00Z", metres = 4200),
+            ch.rolfwalker.circle.core.Segment("stay", "2026-12-05T07:30:00Z", "2026-12-05T11:59:00Z", 47.0, 8.0),
+        )
+        val facts = ch.rolfwalker.circle.core.personFacts(bea, emptyList(), null, recent, from, now, zone)
+            .associate { it.label to it.value }
+        assertEquals("08:30", facts["Dort seit"])
+        assertEquals("4.2 km", facts["Heute unterwegs"])
+        assertEquals("80 %", facts["Akku"])
+        assertEquals("± 12 m", facts["Genauigkeit"])
+        // A pause hides everything about the location.
+        val paused = ch.rolfwalker.circle.core.personFacts(
+            bea.copy(pausedUntil = "2026-12-05T13:00:00Z"), emptyList(), null, recent, from, now, zone,
+        )
+        assertEquals(listOf("Akku"), paused.map { it.label })
+    }
+
+    @Test fun oldServer() {
+        assertEquals(
+            "Dafür ist der Server noch zu alt. Bitte den Server aktualisieren.",
+            ch.rolfwalker.circle.core.Api.errorText(404, "Not Found", "Route GET:/api/x not found"),
+        )
+        assertEquals("Mitglied nicht gefunden", ch.rolfwalker.circle.core.Api.errorText(404, "Mitglied nicht gefunden", null))
+    }
 }

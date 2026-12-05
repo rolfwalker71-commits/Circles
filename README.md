@@ -80,9 +80,17 @@ Die Uhren-App wird so nicht aktualisiert.
 
 ## Verlauf, Ortung auf Abruf, Aktualität
 
-Person antippen: **Verlauf** zeigt pro Tag Wege und Aufenthalte (so lange wie `RETENTION_DAYS`), **Jetzt orten**
-weckt das andere Handy für eine frische Position (braucht Push, nicht während einer Pause). Die Liste zeigt
-je Person «Live» (jünger als 2 min), «Verzögert» (bis 30 min) oder «Veraltet».
+Unten auf der Karte steht eine Reihe mit allen Personen, dahinter **Orte** (Favoriten) und für Verwalter
+**Einladen**. Antippen oder die Karte darunter wischen wechselt die Person, die Landkarte fährt mit. Zur Person
+stehen Ort, Strasse, Aktualität («Live» jünger als 2 min, «Verzögert» bis 30 min, sonst «Veraltet»), Genauigkeit,
+Akku, «Dort seit», Entfernung, Tempo, Abstand zum nächsten Favoriten und heute zurückgelegter Weg.
+
+**Verlauf** zeigt pro Tag Wege und Aufenthalte (so lange wie `RETENTION_DAYS`), **Orten** weckt das andere Handy für
+eine frische Position (braucht Push, nicht während einer Pause). Verlauf, «Dort seit» und «Heute unterwegs»
+brauchen einen aktuellen Server (`docker compose pull && docker compose up -d`).
+
+Im dunklen Design verwenden «Farbig» und «Dezent» einen eigenen, helleren Nachtstil
+(`android/app/src/main/assets/map_dark.json`, Daten von OpenFreeMap).
 
 ## Widgets
 

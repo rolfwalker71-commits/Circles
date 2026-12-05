@@ -52,7 +52,7 @@ object PersonMaps {
         for (member in visible) {
             val position = member.position!!
             // About 100 m: a jumping position does not cost a new map every minute.
-            val key = "3,%.3f,%.3f,%b,%s".format(position.lat, position.lon, dark, style.name)
+            val key = "4,%.3f,%.3f,%b,%s".format(position.lat, position.lon, dark, style.name)
             if (file(context, member.id).exists() && prefs(context).getString("${member.id}", null) == key) continue
             val camera = CameraPosition.Builder().target(LatLng(position.lat, position.lon)).zoom(14.0).build()
             // Without a connection the others would fail just the same.
@@ -71,7 +71,7 @@ object PersonMaps {
         val canvas = Canvas(picture)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         canvas.drawBitmap(map, null, Rect(0, 0, WIDTH, HEIGHT), paint)
-        canvas.drawColor(if (dark) 0x26101916 else 0x99F4FBF8.toInt())
+        canvas.drawColor(if (dark) 0xA6101916.toInt() else 0x99F4FBF8.toInt())
         return picture
     }
 }

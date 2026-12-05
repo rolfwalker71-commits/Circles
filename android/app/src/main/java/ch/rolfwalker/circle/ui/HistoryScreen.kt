@@ -105,8 +105,9 @@ fun HistoryScreen(account: Account, member: Member, retentionDays: Int, mapStyle
                 loaded.addSource(GeoJsonSource("ways"))
                 loaded.addSource(GeoJsonSource("stays"))
                 loaded.addLayer(LineLayer("ways", "ways").withProperties(
-                    PropertyFactory.lineColor("#1F6F5C"),
-                    PropertyFactory.lineWidth(5f),
+                    // Mint on the dark map, pine on the light ones.
+                    PropertyFactory.lineColor(if (styleUrl.startsWith("asset:")) "#4DF0C0" else "#1F6F5C"),
+                    PropertyFactory.lineWidth(6f),
                     PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
                     PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
                 ))
