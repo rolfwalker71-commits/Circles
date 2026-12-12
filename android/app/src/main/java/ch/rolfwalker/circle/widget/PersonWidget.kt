@@ -67,7 +67,7 @@ class PersonWidget : GlanceAppWidget() {
                 val lines = personLines(person, circle.places, me, snapshot.addresses[person.id])
                 val size = LocalSize.current
                 Box(GlanceModifier.fillMaxSize().clickable(actionStartActivity<MainActivity>())) {
-                    PersonBackground(context, person.id, snapshot.picture, GlanceModifier.fillMaxSize().cornerRadius(24.dp))
+                    PersonBackground(context, person.id, snapshot.picture, GlanceModifier.fillMaxSize().cornerRadius(28.dp))
                     if (size.width >= 230.dp) Wide(context, person, lines, size) else Square(context, person, lines, size)
                 }
             }

@@ -14,6 +14,7 @@ import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.action.ActionCallback
 import androidx.glance.appwidget.appWidgetBackground
+import android.os.Build
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.updateAll
 import androidx.glance.background
@@ -147,12 +148,14 @@ private val colors = ColorProviders(light = lightColors, dark = darkColors)
 /** Common frame of all widgets: brand colours and a rounded background. */
 @Composable
 fun WidgetFrame(padding: Int = 12, content: @Composable () -> Unit) {
-    GlanceTheme(colors) {
+    val frame: @Composable () -> Unit = {
         Box(
-            GlanceModifier.fillMaxSize().appWidgetBackground().cornerRadius(24.dp)
+            GlanceModifier.fillMaxSize().appWidgetBackground().cornerRadius(28.dp)
                 .background(GlanceTheme.colors.widgetBackground).padding(padding.dp),
         ) { content() }
     }
+    // Wallpaper colours (Material You) from Android 12, brand palette before.
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) GlanceTheme { frame() } else GlanceTheme(colors) { frame() }
 }
 
 /** A single line of text instead of content, opening the app on tap. */

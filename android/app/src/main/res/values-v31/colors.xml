@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Material You: follows the wallpaper colours. -->
+    <color name="widget_row">@android:color/system_accent2_100</color>
+</resources>

@@ -83,10 +83,10 @@ class MembersWidget : GlanceAppWidget() {
                             // The outer box is the gap between two persons.
                             Box(GlanceModifier.fillMaxWidth().padding(bottom = 6.dp)) {
                                 Box(
-                                    GlanceModifier.fillMaxWidth().height(104.dp).cornerRadius(18.dp)
+                                    GlanceModifier.fillMaxWidth().height(104.dp).cornerRadius(20.dp)
                                         .background(ImageProvider(R.drawable.widget_row)).clickable(open),
                                 ) {
-                                    PersonBackground(context, member.id, snapshot.picture, GlanceModifier.fillMaxSize().cornerRadius(18.dp))
+                                    PersonBackground(context, member.id, snapshot.picture, GlanceModifier.fillMaxSize().cornerRadius(20.dp))
                                     Row(GlanceModifier.fillMaxSize().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                                         WidgetAvatar(context, member, lines, 76.dp)
                                         Column(GlanceModifier.defaultWeight().padding(start = 10.dp)) {
