@@ -17,6 +17,9 @@ import ch.rolfwalker.circle.tracking.here
 import ch.rolfwalker.circle.ui.CircleTheme
 import ch.rolfwalker.circle.ui.PauseDialog
 import ch.rolfwalker.circle.ui.SosDialog
+import ch.rolfwalker.circle.ui.TripDialog
+import ch.rolfwalker.circle.core.CircleState
+import androidx.compose.runtime.LaunchedEffect
 import ch.rolfwalker.circle.ui.applyPause
 import kotlinx.coroutines.launch
 
@@ -24,6 +27,7 @@ object QuickAction {
     const val CHECKIN = "checkin"
     const val PAUSE = "pause"
     const val SOS = "sos"
+    const val TRIP = "trip"
     val key = ActionParameters.Key<String>("action")
 }
 
@@ -55,8 +59,37 @@ class QuickActionActivity : ComponentActivity() {
                     }
                 }
             }
+            QuickAction.TRIP -> setContent {
+                CircleTheme {
+                    var circle by remember { mutableStateOf<CircleState?>(null) }
+                    // The widget may be tapped while the app process is new: read what the widgets know.
+                    LaunchedEffect(Unit) {
+                        Widgets.load(applicationContext)
+                        circle = Widgets.snapshot.value.circle
+                    }
+                    circle?.let { state ->
+                        TripDialog(
+                            current = state.members.firstOrNull { it.id == state.me }?.trip,
+                            places = state.places,
+                            onStart = { to, minutes -> trip(account) { Api.startTrip(account, to, minutes) } },
+                            onEnd = { trip(account) { Api.endTrip(account) } },
+                            onCancel = ::finish,
+                        )
+                    }
+                }
+            }
             else -> finish()
         }
+    }
+
+    private fun trip(account: Account, call: suspend () -> Unit) = once {
+        runCatching { call() }
+            .onSuccess {
+                toast("Gespeichert.")
+                Widgets.refresh(applicationContext)
+            }
+            .onFailure { toast("Nicht gesendet: ${it.localizedMessage ?: "Server nicht erreichbar"}") }
+        Widgets.redraw(applicationContext)
     }
 
     private fun toast(text: String) = Toast.makeText(applicationContext, text, Toast.LENGTH_LONG).show()

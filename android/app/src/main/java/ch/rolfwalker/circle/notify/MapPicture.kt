@@ -63,6 +63,6 @@ suspend fun eventPicture(context: Context, lat: Double, lon: Double, accuracy: F
     val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     paint.color = (Brand.pine.toArgb() and 0x00FFFFFF) or 0x30000000
     canvas.drawCircle(x, y, radius, paint)
-    canvas.drawBitmap(marker, x - marker.width / 2f, y - marker.height / 2f, null)
+    canvas.drawBitmap(marker, x - marker.width / 2f, y - marker.height, null)
     return picture
 }

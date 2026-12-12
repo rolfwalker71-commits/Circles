@@ -94,11 +94,11 @@ Im dunklen Design verwenden «Farbig» und «Dezent» einen eigenen, helleren Na
 
 ## Widgets
 
-Vier Widgets für den Startbildschirm: **Mitglieder** (je Person grosses Bild vor einem blassen Kartenausschnitt, Ort
-oder Tempo, Strasse, Akku, Aktualität und Entfernung), **Person** (eine ausgewählte Person, quadratisch oder breit),
-**Mini-Karte** (alle auf einem Kartenausschnitt) und **Schnellknöpfe** (Angekommen, Pause, SOS mit derselben
-Abbruchfrist wie in der App). Zeiten stehen als Uhrzeit da, weil ein Widget nur ab und zu neu gezeichnet wird.
-Die Karte hinter einer Person wird erst nach etwa 100 m Bewegung neu erzeugt; während einer Pause gibt es keine.
+Vier Widgets für den Startbildschirm, alle in den Farben von Material You: **Mitglieder** (je Person eine Zeile mit
+Bild, Ort oder Tempo, Strasse, Akku und, falls unterwegs, «→ Ziel · Uhrzeit»), **Person** (eine ausgewählte Person,
+quadratisch oder breit, mit Chip «Unterwegs»), **Mini-Karte** (alle auf einem Kartenausschnitt) und **Schnellknöpfe**
+(Angekommen, Unterwegs, Pause, SOS; «Unterwegs» öffnet denselben Dialog wie die App, bei laufender Fahrt steht «Bis
+HH:mm» auf dem Knopf). Zeiten stehen als Uhrzeit da, weil ein Widget nur ab und zu neu gezeichnet wird.
 Sie werden bei Meldungen per Push, während der eigenen Bewegung höchstens einmal pro Minute, sonst etwa alle
 15 min und mit dem Knopf «Aktualisieren» erneuert.
 

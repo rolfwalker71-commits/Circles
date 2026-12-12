@@ -5,10 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.background
 import androidx.glance.layout.Box
-import androidx.glance.layout.height
 import ch.rolfwalker.circle.core.personLines
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.launch
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.unit.dp
@@ -42,11 +39,7 @@ import java.time.Instant
 class MembersWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         Widgets.load(context)
-        coroutineScope {
-            // A freshly placed widget has no maps yet; draw first, add them when ready.
-            launch { Widgets.snapshot.value.circle?.let { Widgets.updateMaps(context, it) } }
-            provideContent { Content(context) }
-        }
+        provideContent { Content(context) }
     }
 
     @Composable
@@ -82,23 +75,19 @@ class MembersWidget : GlanceAppWidget() {
                             val lines = personLines(member, circle.places, me, snapshot.addresses[member.id])
                             // The outer box is the gap between two persons.
                             Box(GlanceModifier.fillMaxWidth().padding(bottom = 6.dp)) {
-                                Box(
-                                    GlanceModifier.fillMaxWidth().height(104.dp).cornerRadius(20.dp)
-                                        .background(ImageProvider(R.drawable.widget_row)).clickable(open),
+                                Row(
+                                    GlanceModifier.fillMaxWidth().cornerRadius(20.dp)
+                                        .background(GlanceTheme.colors.secondaryContainer)
+                                        .padding(horizontal = 10.dp, vertical = 8.dp).clickable(open),
+                                    verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    PersonBackground(context, member.id, snapshot.picture, GlanceModifier.fillMaxSize().cornerRadius(20.dp))
-                                    Row(GlanceModifier.fillMaxSize().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        WidgetAvatar(context, member, lines, 76.dp)
-                                        Column(GlanceModifier.defaultWeight().padding(start = 10.dp)) {
-                                            Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                                Line(member.name, 16, strong = true, modifier = GlanceModifier.defaultWeight())
-                                                lines.battery?.let { BatteryLine(it, lines.batteryLow) }
-                                            }
-                                            Line(lines.headline, 13, strong = true)
-                                            lines.street?.let { Line(it, quiet = true) }
-                                            StatusLine(listOfNotNull(lines.status, lines.distance).joinToString(" · "), lines.freshness)
-                                        }
+                                    WidgetAvatar(context, member, lines, 44.dp)
+                                    Column(GlanceModifier.defaultWeight().padding(start = 10.dp)) {
+                                        Line(member.name, 14, strong = true)
+                                        Line(listOfNotNull(lines.headline, lines.street).joinToString(" · "), 12, quiet = true)
+                                        member.trip?.let { TripLine(tripShort(it)) }
                                     }
+                                    lines.battery?.let { BatteryLine(it, lines.batteryLow) }
                                 }
                             }
                         }

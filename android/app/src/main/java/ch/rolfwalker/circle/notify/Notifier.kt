@@ -7,7 +7,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import ch.rolfwalker.circle.ui.personMarker
+import ch.rolfwalker.circle.ui.personPin
 import ch.rolfwalker.circle.ui.Spot
 import ch.rolfwalker.circle.core.Position
 import ch.rolfwalker.circle.core.Member
@@ -68,7 +68,7 @@ object Notifier {
             position = Position(java.time.Instant.now().toString(), lat, lon, event.accuracy ?: 0f),
         )
         val picture = runCatching {
-            eventPicture(context, lat, lon, event.accuracy ?: 0f, personMarker(context, person))
+            eventPicture(context, lat, lon, event.accuracy ?: 0f, personPin(context, person))
         }.getOrNull() ?: return
         // Not if it has been swiped away meanwhile.
         val manager = context.getSystemService(NotificationManager::class.java)

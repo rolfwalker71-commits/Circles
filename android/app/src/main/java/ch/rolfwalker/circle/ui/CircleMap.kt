@@ -26,6 +26,7 @@ import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
 import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory
 import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonSource
@@ -78,8 +79,9 @@ fun rememberMapView(start: LatLng = LatLng(46.8, 8.2), zoom: Double = 6.5): MapV
     return view
 }
 
-private fun symbols(id: String) = SymbolLayer(id, id).withProperties(
+private fun symbols(id: String, anchor: String = Property.ICON_ANCHOR_CENTER) = SymbolLayer(id, id).withProperties(
     PropertyFactory.iconImage(Expression.get("icon")),
+    PropertyFactory.iconAnchor(anchor),
     PropertyFactory.iconAllowOverlap(true),
     PropertyFactory.iconIgnorePlacement(true),
 )
@@ -118,7 +120,7 @@ fun CircleMap(
                     PropertyFactory.circleStrokeWidth(3f),
                 ))
                 loaded.addLayer(symbols("places"))
-                loaded.addLayer(symbols("members"))
+                loaded.addLayer(symbols("members", Property.ICON_ANCHOR_BOTTOM))
                 style = loaded
             }
         }
@@ -147,7 +149,7 @@ fun CircleMap(
         val located = members.filter { it.position != null }
         val features = located.map { member ->
             val icon = "member-${member.id}"
-            current.addImage(icon, personMarker(context, member))
+            current.addImage(icon, personPin(context, member))
             Feature.fromGeometry(Point.fromLngLat(member.position!!.lon, member.position.lat)).apply {
                 addStringProperty("icon", icon)
             }

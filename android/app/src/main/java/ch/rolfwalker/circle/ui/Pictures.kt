@@ -179,6 +179,30 @@ fun personMarker(context: Context, member: Member, diameter: Int = 56, ringColor
     return bitmap
 }
 
+/**
+ * The badge with a pointed tail underneath: the tip (bottom centre) is the exact position, which the round badge
+ * alone could not tell. The bitmap is taller than wide; draw it so that its bottom centre lies on the position.
+ */
+fun personPin(context: Context, member: Member, diameter: Int = 56): Bitmap {
+    val badge = personMarker(context, member, diameter)
+    val density = context.resources.displayMetrics.density
+    val tail = (12 * density * diameter / 56f).toInt()
+    val bitmap = Bitmap.createBitmap(badge.width, badge.height + tail, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    val half = badge.width / 2f
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE }
+    val overlap = badge.height - 3 * density
+    val path = android.graphics.Path().apply {
+        moveTo(half - 9 * density, overlap)
+        lineTo(half + 9 * density, overlap)
+        lineTo(half, bitmap.height.toFloat())
+        close()
+    }
+    canvas.drawPath(path, paint)
+    canvas.drawBitmap(badge, 0f, 0f, null)
+    return bitmap
+}
+
 fun placeMarker(context: Context, icon: String): Bitmap {
     val density = context.resources.displayMetrics.density
     val size = (34 * density).toInt()

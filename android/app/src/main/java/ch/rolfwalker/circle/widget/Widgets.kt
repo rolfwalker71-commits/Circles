@@ -92,22 +92,12 @@ object Widgets {
             redraw(context)
         }
         if (watch) WatchSync.send(context, state)
-        updateMaps(context, state)
         // Afterwards: rendering the map takes a moment, the lists should not wait for it.
         if (GlanceAppWidgetManager(context).getGlanceIds(MapWidget::class.java).isNotEmpty() && MiniMap.update(context, state)) {
             // A new time stamp makes the running widget read the new picture.
             snapshot.value = snapshot.value.copy(picture = System.currentTimeMillis())
             MapWidget().updateAll(context)
         }
-    }
-
-    /** Renders the maps behind the persons, if a widget shows them, and redraws those widgets. */
-    suspend fun updateMaps(context: Context, state: CircleState) {
-        val manager = GlanceAppWidgetManager(context)
-        val shown = listOf(MembersWidget(), PersonWidget()).filter { manager.getGlanceIds(it.javaClass).isNotEmpty() }
-        if (shown.isEmpty() || !PersonMaps.update(context, state)) return
-        snapshot.value = snapshot.value.copy(picture = System.currentTimeMillis())
-        shown.forEach { it.updateAll(context) }
     }
 
     /** Fetches the circle, but only if somebody looks at it on the home screen. */
@@ -121,6 +111,7 @@ object Widgets {
     /** For a widget about to be drawn. Freshly placed ones have nothing stored yet and fetch it here. */
     suspend fun load(context: Context) {
         val app = context.circle
+        PersonMaps.delete(context)
         val account = app.session.account.value
         if (account != null && app.session.circleCache == null) {
             // No redraw from here: the caller is drawing right now.

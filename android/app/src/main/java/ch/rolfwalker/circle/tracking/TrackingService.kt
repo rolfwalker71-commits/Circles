@@ -160,7 +160,10 @@ class TrackingService : Service() {
         if (moving == requestedMoving) return
         requestedMoving = moving
         val request = if (moving) {
-            LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 30_000).setMinUpdateIntervalMillis(15_000)
+            // Every few seconds, but only if the phone has moved: standing at a red light costs almost nothing.
+            LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 5_000)
+                .setMinUpdateIntervalMillis(3_000)
+                .setMinUpdateDistanceMeters(8f)
         } else {
             LocationRequest.Builder(Priority.PRIORITY_BALANCED_POWER_ACCURACY, 5 * 60_000).setMinUpdateIntervalMillis(60_000)
         }.build()

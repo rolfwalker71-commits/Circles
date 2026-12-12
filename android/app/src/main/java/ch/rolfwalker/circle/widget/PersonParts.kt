@@ -10,7 +10,12 @@ import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
 import androidx.glance.Image
 import androidx.glance.ImageProvider
-import androidx.glance.layout.ContentScale
+import androidx.compose.ui.unit.dp
+import androidx.glance.appwidget.cornerRadius
+import androidx.glance.background
+import androidx.glance.layout.Box
+import androidx.glance.layout.fillMaxWidth
+import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
@@ -33,11 +38,33 @@ fun WidgetAvatar(context: Context, member: Member, lines: PersonLines, size: Dp)
     Image(ImageProvider(bitmap), contentDescription = member.name, modifier = GlanceModifier.size(size))
 }
 
-/** The map behind a person, or nothing. [version] changes when new pictures have been rendered. */
+/** Where somebody is heading, in the accent colour of trips. */
 @Composable
-fun PersonBackground(context: Context, id: Int, version: Long, modifier: GlanceModifier) {
-    val map = remember(id, version) { PersonMaps.read(context, id) } ?: return
-    Image(ImageProvider(map), contentDescription = null, contentScale = ContentScale.Crop, modifier = modifier)
+fun TripChip(text: String, modifier: GlanceModifier = GlanceModifier) {
+    Box(
+        modifier.fillMaxWidth().cornerRadius(14.dp).background(GlanceTheme.colors.tertiaryContainer)
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+    ) {
+        Text(
+            text,
+            maxLines = 1,
+            style = TextStyle(color = GlanceTheme.colors.onTertiaryContainer, fontSize = 12.sp, fontWeight = FontWeight.Medium),
+        )
+    }
+}
+
+/** "→ Zuhause · 23:07": short enough for a list row, which has less room than the card in the app. */
+fun tripShort(trip: ch.rolfwalker.circle.core.Trip): String =
+    "→ ${trip.to} · " + ch.rolfwalker.circle.core.Format.time(ch.rolfwalker.circle.core.Format.parse(trip.eta))
+
+/** A trip as one quiet line of a list. */
+@Composable
+fun TripLine(text: String) {
+    Text(
+        text,
+        maxLines = 1,
+        style = TextStyle(color = GlanceTheme.colors.tertiary, fontSize = 12.sp, fontWeight = FontWeight.Medium),
+    )
 }
 
 @Composable

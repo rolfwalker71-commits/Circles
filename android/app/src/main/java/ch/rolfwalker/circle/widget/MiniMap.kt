@@ -6,7 +6,7 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import ch.rolfwalker.circle.core.CircleState
 import ch.rolfwalker.circle.notify.mapSnapshot
-import ch.rolfwalker.circle.ui.personMarker
+import ch.rolfwalker.circle.ui.personPin
 import java.io.File
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.geometry.LatLng
@@ -62,8 +62,8 @@ object MiniMap {
         val canvas = Canvas(picture)
         located.forEach { member ->
             val point = snapshot.pixelForLatLng(LatLng(member.position!!.lat, member.position.lon))
-            val marker = personMarker(context, member)
-            canvas.drawBitmap(marker, point.x - marker.width / 2f, point.y - marker.height / 2f, null)
+            val marker = personPin(context, member)
+            canvas.drawBitmap(marker, point.x - marker.width / 2f, point.y - marker.height, null)
         }
         file(context).outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
         prefs.edit().putString("key", key).putLong("at", System.currentTimeMillis()).apply()
