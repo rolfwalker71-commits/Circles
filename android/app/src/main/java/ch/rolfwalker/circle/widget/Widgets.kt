@@ -51,7 +51,7 @@ data class Snapshot(
 object Widgets {
     val snapshot = MutableStateFlow(Snapshot(false, null, 0, 0))
 
-    private val widgets get() = listOf(MembersWidget(), PersonWidget(), PersonWideWidget(), ActionsWidget(), MapWidget())
+    private val widgets get() = listOf(MembersWidget(), PersonWidget(), PersonWideWidget(), PersonBigWidget(), ActionsWidget(), MapWidget())
 
     /** True if at least one Circle widget is on a home screen. */
     suspend fun inUse(context: Context): Boolean {

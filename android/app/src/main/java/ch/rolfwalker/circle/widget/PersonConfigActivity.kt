@@ -74,9 +74,11 @@ class PersonConfigActivity : ComponentActivity() {
                                         lifecycleScope.launch {
                                             val id = GlanceAppWidgetManager(applicationContext).getGlanceIdBy(widget)
                                             updateAppWidgetState(applicationContext, id) { it[PersonWidget.member] = member.id }
-                                            val wide = AppWidgetManager.getInstance(applicationContext).getAppWidgetInfo(widget)
-                                ?.provider?.className == PersonWideWidgetReceiver::class.java.name
-                            if (wide) PersonWideWidget().update(applicationContext, id) else PersonWidget().update(applicationContext, id)
+                                            when (AppWidgetManager.getInstance(applicationContext).getAppWidgetInfo(widget)?.provider?.className) {
+                                PersonWideWidgetReceiver::class.java.name -> PersonWideWidget().update(applicationContext, id)
+                                PersonBigWidgetReceiver::class.java.name -> PersonBigWidget().update(applicationContext, id)
+                                else -> PersonWidget().update(applicationContext, id)
+                            }
                                             setResult(RESULT_OK, result)
                                             finish()
                                         }

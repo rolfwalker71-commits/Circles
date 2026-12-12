@@ -4,6 +4,8 @@
     <string name="widget_person">Person</string>
     <string name="widget_person_wide">Person breit</string>
     <string name="widget_person_wide_description">Eine Person mit allen Angaben, 1 oder 2 Zeilen hoch</string>
+    <string name="widget_person_big">Person gross</string>
+    <string name="widget_person_big_description">Eine Person in grosser Schrift mit allen Angaben</string>
     <string name="widget_person_description">Eine ausgewählte Person</string>
     <string name="widget_actions">Schnellknöpfe</string>
     <string name="widget_actions_description">Angekommen, Pause und SOS</string>

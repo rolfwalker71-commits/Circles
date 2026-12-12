@@ -59,11 +59,11 @@ fun tripShort(trip: ch.rolfwalker.circle.core.Trip): String =
 
 /** A trip as one quiet line of a list. */
 @Composable
-fun TripLine(text: String) {
+fun TripLine(text: String, size: Int = 12) {
     Text(
         text,
         maxLines = 1,
-        style = TextStyle(color = GlanceTheme.colors.tertiary, fontSize = 12.sp, fontWeight = FontWeight.Medium),
+        style = TextStyle(color = GlanceTheme.colors.tertiary, fontSize = size.sp, fontWeight = FontWeight.Medium),
     )
 }
 
