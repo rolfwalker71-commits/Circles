@@ -7,6 +7,7 @@ package ch.rolfwalker.circle.core
 enum class NoticeKind(val kind: String, val label: String, val hint: String) {
     ARRIVAL("arrival", "Ankunft", "Jemand erreicht einen Favoriten"),
     DEPARTURE("departure", "Abfahrt", "Jemand verlässt einen Favoriten"),
+    TRIP("trip", "Unterwegs", "Jemand meldet, wohin er fährt"),
     CHECKIN("checkin", "Angekommen", "Jemand tippt auf «Angekommen»"),
     BATTERY("battery", "Akku fast leer", "Bei jemandem geht der Akku zur Neige"),
 }

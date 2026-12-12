@@ -22,7 +22,12 @@ data class Member(
     val lastSeenAt: String? = null,
     val position: Position? = null,
     val pausedUntil: String? = null,
+    val trip: Trip? = null,
 )
+
+/** "On my way to [to]", expected at [eta]. */
+@Serializable
+data class Trip(val to: String, val eta: String, val since: String? = null)
 
 @Serializable
 data class Place(
@@ -61,6 +66,8 @@ data class Event(
     val lon: Double? = null,
     val accuracy: Float? = null,
     val avatar: String? = null,
+    /** Expected arrival of a "trip" event. */
+    val eta: String? = null,
 )
 
 /** Where somebody was when they pressed "arrived" or SOS. */

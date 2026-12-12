@@ -22,6 +22,7 @@ import ch.rolfwalker.circle.core.Event
 import ch.rolfwalker.circle.core.Format
 import ch.rolfwalker.circle.core.NoticeKind
 import ch.rolfwalker.circle.core.wanted
+import ch.rolfwalker.circle.core.eventArrival
 import ch.rolfwalker.circle.core.eventTitle
 import ch.rolfwalker.circle.tracking.Tracking
 import ch.rolfwalker.circle.ui.MainActivity
@@ -74,6 +75,26 @@ object Notifier {
         if (manager.activeNotifications.any { it.id == 1000 + event.id }) show(context, event, picture)
     }
 
+    private fun noticeArt(context: Context, kind: String): Bitmap? {
+        val id = when (kind) {
+            "trip" -> R.drawable.notice_trip
+            "arrival" -> R.drawable.notice_arrival
+            "departure" -> R.drawable.notice_departure
+            "checkin" -> R.drawable.notice_checkin
+            "battery" -> R.drawable.notice_battery
+            "sos" -> R.drawable.notice_sos
+            else -> return null
+        }
+        return runCatching { android.graphics.BitmapFactory.decodeResource(context.resources, id) }.getOrNull()
+    }
+
+    /** Centre square of the illustration, so that the small picture is not squeezed. */
+    private fun squareIcon(art: Bitmap): Bitmap {
+        val side = minOf(art.width, art.height)
+        val square = Bitmap.createBitmap(art, (art.width - side) / 2, (art.height - side) / 2, side, side)
+        return Bitmap.createScaledBitmap(square, 256, 256, true)
+    }
+
     @SuppressLint("MissingPermission")
     private fun show(context: Context, event: Event, picture: Bitmap?) {
         val manager = NotificationManagerCompat.from(context)
@@ -91,10 +112,11 @@ object Notifier {
                 .putExtra(Spot.TITLE, "${eventTitle(event)} · ${Format.clock(at)}")
         }
         val open = PendingIntent.getActivity(context, event.id, show, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val text = when {
+        val position = when {
             lat == null -> if (sos) "Kein Standort bekannt." else null
             else -> "Tippe für die genaue Position" + (event.accuracy?.let { " (± ${it.toInt()} m)" } ?: "")
         }
+        val text = listOfNotNull(eventArrival(event), position).joinToString(" · ").ifEmpty { null }
         val builder = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(eventTitle(event))
@@ -110,9 +132,12 @@ object Notifier {
             val geo = Intent(Intent.ACTION_VIEW, Uri.parse("geo:$lat,$lon?q=$lat,$lon(${Uri.encode(event.memberName)})"))
             builder.addAction(0, "In Karten öffnen", PendingIntent.getActivity(context, event.id, geo, PendingIntent.FLAG_IMMUTABLE))
         }
-        if (picture != null) {
-            builder.setLargeIcon(picture)
-                .setStyle(NotificationCompat.BigPictureStyle().bigPicture(picture).bigLargeIcon(null as Bitmap?))
+        // The illustration of the kind is the small picture; expanded, the map (if any) replaces it.
+        val art = noticeArt(context, event.kind)
+        val big = picture ?: art
+        if (art != null) builder.setLargeIcon(squareIcon(art))
+        if (big != null) {
+            builder.setStyle(NotificationCompat.BigPictureStyle().bigPicture(big).bigLargeIcon(null as Bitmap?))
         }
         manager.notify(1000 + event.id, builder.build())
     }

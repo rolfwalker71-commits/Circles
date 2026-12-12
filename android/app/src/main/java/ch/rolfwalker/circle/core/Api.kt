@@ -87,6 +87,16 @@ object Api {
         call("${account.server}/api/events", account.token, json.encodeToString(ReportBody(kind, here)))
     }
 
+    /** Tells the others that the person is on the way to [to] and expects to arrive in [minutes]. */
+    suspend fun startTrip(account: Account, to: String, minutes: Int) {
+        val body = JsonObject(mapOf("to" to JsonPrimitive(to), "minutes" to JsonPrimitive(minutes))).toString()
+        call("${account.server}/api/me/trip", account.token, body, "PUT")
+    }
+
+    suspend fun endTrip(account: Account) {
+        call("${account.server}/api/me/trip", account.token, method = "DELETE")
+    }
+
     suspend fun history(account: Account, memberId: Int, from: String, to: String): List<Segment> =
         json.decodeFromString<HistoryResult>(
             call("${account.server}/api/members/$memberId/history?from=$from&to=$to", account.token),

@@ -225,4 +225,30 @@ test("Verlauf, Ereignisort und Ortung auf Abruf", async () => {
   assert.equal((await call("POST", `/api/members/${ida.memberId}/locate`, bearer(hans.token))).statusCode, 409);
   await call("POST", "/api/events", bearer(ida.token), { kind: "checkin" });
   assert.equal((await latest()).lat, null, "no location while paused");
+
+  // Unterwegs melden
+  await call("PUT", "/api/me/pause", bearer(ida.token), { minutes: 0 });
+  const members = async () => (await call("GET", "/api/circle", bearer(hans.token))).json().members;
+  const idaTrip = async () => (await members()).find((m) => m.id === ida.memberId).trip;
+  assert.equal((await call("PUT", "/api/me/trip", bearer(ida.token), { to: "", minutes: 20 })).statusCode, 400);
+  assert.equal((await call("PUT", "/api/me/trip", bearer(ida.token), { to: "Zuhause", minutes: 0 })).statusCode, 400);
+  assert.equal((await call("PUT", "/api/me/trip", {}, { to: "Zuhause", minutes: 20 })).statusCode, 401);
+  const started = await call("PUT", "/api/me/trip", bearer(ida.token), { to: "Zuhause", minutes: 20 });
+  assert.equal(started.statusCode, 201);
+  assert.ok(started.json().informed >= 1);
+  const trip = await idaTrip();
+  assert.equal(trip.to, "Zuhause");
+  const minutes = (Date.parse(trip.eta) - Date.now()) / 60_000;
+  assert.ok(minutes > 19 && minutes < 21, String(minutes));
+  const event = (await call("GET", "/api/events", bearer(hans.token))).json().events.at(-1);
+  assert.equal(event.kind, "trip");
+  assert.equal(event.placeName, "Zuhause");
+  assert.ok(event.eta);
+  // The person causing the news is not told about it.
+  assert.ok(!(await call("GET", "/api/events", bearer(ida.token))).json().events.some((e) => e.kind === "trip"));
+  await call("POST", "/api/events", bearer(ida.token), { kind: "checkin" });
+  assert.equal(await idaTrip(), null, "arriving safely ends the trip");
+  await call("PUT", "/api/me/trip", bearer(ida.token), { to: "Arbeit", minutes: 5 });
+  assert.equal((await call("DELETE", "/api/me/trip", bearer(ida.token))).statusCode, 204);
+  assert.equal(await idaTrip(), null);
 });

@@ -47,7 +47,7 @@ Port 5454 nicht direkt ins Internet weiterleiten: Der Server erwartet genau eine
 
 ## Meldungen und Push (Firebase)
 
-Ankunft und Abfahrt bei Favoriten (pro Person wählbar), SOS, «Angekommen», Akkuwarnung bei 15 % und Pause.
+Ankunft und Abfahrt bei Favoriten (pro Person wählbar), SOS, «Angekommen», «Unterwegs» (Ziel und Ankunftszeit an den Kreis melden, endet bei «Angekommen» oder bei Ankunft am gleichnamigen Favoriten), Akkuwarnung bei 15 % und Pause.
 Ohne Firebase funktionieren die Meldungen auch, kommen aber verzögert an (beim nächsten Senden der Position,
 spätestens etwa nach 15 min). Für sofortige Meldungen:
 
@@ -66,7 +66,7 @@ mit dem Bild der Person. Antippen öffnet Circle an dieser Stelle, «In Karten �
 
 ### Meldungen ein- und ausschalten
 
-Unter **Einstellungen → Meldungen** schaltet jede Person auf ihrem Handy Ankunft, Abfahrt, «Angekommen» und
+Unter **Einstellungen → Meldungen** schaltet jede Person auf ihrem Handy Ankunft, Abfahrt, «Unterwegs», «Angekommen» und
 «Akku fast leer» ein oder aus. SOS bleibt immer an. «Ton und Anzeige in Android» öffnet die Android-Einstellungen,
 dort lässt sich jede Art einzeln stumm schalten oder anders vertonen.
 

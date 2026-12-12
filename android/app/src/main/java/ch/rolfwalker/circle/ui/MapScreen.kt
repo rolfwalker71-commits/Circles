@@ -25,6 +25,11 @@ import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.BottomSheetScaffold
 import androidx.compose.material3.Button
+import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -281,23 +286,30 @@ fun MapScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     val loadedState = state
-                    PeopleStrip(
-                        people, pager, account.memberId,
-                        places = tab == 1,
-                        onSelect = { index ->
-                            swiped = true
-                            // A second tap on the same person brings the map back to them.
-                            if (tab == 0 && index == pager.currentPage) people[index].position?.let { show(it.lat, it.lon) }
-                            else scope.launch { pager.scrollToPage(index) }
-                            tab = 0
-                        },
-                        onPlaces = { tab = 1 },
-                        onInvite = if (account.role == "admin") ({ inviting = true }) else null,
-                    )
+                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                        listOf("Personen", "Favoriten").forEachIndexed { index, label ->
+                            SegmentedButton(
+                                selected = tab == index,
+                                onClick = { tab = index },
+                                shape = SegmentedButtonDefaults.itemShape(index, 2),
+                                label = { Text(label) },
+                            )
+                        }
+                    }
                     if (tab == 0) {
                         if (loadedState != null) PersonPager(account, loadedState, people, pager, tick) { history = it.id }
-                        val until = Format.millis(members.firstOrNull { it.id == account.memberId }?.pausedUntil)
-                        ActionRow(account, until) { messages.trySend(LiveMessage("members")) }
+                        val me = members.firstOrNull { it.id == account.memberId }
+                        ActionRow(account, Format.millis(me?.pausedUntil), me?.trip, places) { messages.trySend(LiveMessage("members")) }
+                    }
+                }
+            }
+            val circleState = state
+            if (tab == 0 && circleState != null) {
+                item {
+                    PeopleList(people, circleState, account.memberId, pager.currentPage, tick) { index ->
+                        swiped = true
+                        scope.launch { pager.scrollToPage(index) }
+                        people[index].position?.let { show(it.lat, it.lon) }
                     }
                 }
             }
@@ -333,6 +345,7 @@ fun MapScreen(
             Surface(
                 Modifier.align(Alignment.TopStart).statusBarsPadding().padding(12.dp),
                 shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 shadowElevation = 3.dp,
             ) {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
@@ -366,9 +379,20 @@ fun MapScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 StyleButton(mapStyle, choose)
-                SmallFloatingActionButton(onClick = onSettings, containerColor = MaterialTheme.colorScheme.surface) {
+                SmallFloatingActionButton(onClick = onSettings, containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
                     Icon(Icons.Default.Settings, "Einstellungen")
                 }
+            }
+            if (account.role == "admin") {
+                ExtendedFloatingActionButton(
+                    onClick = { inviting = true },
+                    modifier = Modifier.align(Alignment.BottomEnd)
+                        .padding(end = 12.dp, bottom = with(LocalDensity.current) { inset.toDp() } + 12.dp),
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    icon = { Icon(Icons.Default.PersonAdd, null) },
+                    text = { Text("Einladen") },
+                )
             }
         }
     }
@@ -391,7 +415,7 @@ fun MapScreen(
                 sheetPeekHeight = peek,
                 // A fixed height: if it grew with the content, the sheet would jump open while loading or swiping.
                 sheetContent = { panel(Modifier.fillMaxWidth().height(height * 0.8f).navigationBarsPadding()) },
-                sheetContainerColor = MaterialTheme.colorScheme.surface,
+                sheetContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                 sheetShadowElevation = 8.dp,
                 // Lower than the standard handle, which alone takes 48 dp.
                 sheetDragHandle = {
@@ -416,7 +440,7 @@ fun MapScreen(
 private fun StyleButton(current: MapStyle, onStyle: (MapStyle) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        SmallFloatingActionButton(onClick = { open = true }, containerColor = MaterialTheme.colorScheme.surface) {
+        SmallFloatingActionButton(onClick = { open = true }, containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
             Icon(Icons.Default.Layers, "Kartenstil")
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
@@ -439,7 +463,7 @@ private val transparentRow
 
 /** "Live · vor 12 s" with a coloured dot; [tick] redraws it every second. */
 @Composable
-internal fun FreshnessLine(at: Instant, tick: Int, more: String = "") {
+internal fun FreshnessLine(at: Instant, tick: Int, more: String = "", modifier: Modifier = Modifier) {
     val now = remember(at, tick) { Instant.now() }
     val state = freshness(at, now)
     val colour = when (state) {
@@ -447,7 +471,7 @@ internal fun FreshnessLine(at: Instant, tick: Int, more: String = "") {
         Freshness.DELAYED -> Brand.amber
         Freshness.STALE -> MaterialTheme.colorScheme.outline
     }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(Modifier.size(8.dp).background(colour, CircleShape))
         Text(
             listOf(state.label, age(at, now), more).filter { it.isNotEmpty() }.joinToString(" · "),

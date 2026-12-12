@@ -2,6 +2,11 @@ package ch.rolfwalker.circle.ui
 
 import android.widget.Toast
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.size
@@ -32,6 +37,9 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Directions
+import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material3.FilledTonalIconButton
+import ch.rolfwalker.circle.core.Trip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -71,72 +79,76 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * All people as small pictures: who is there, and who the card below shows. The favourites and the
- * invitation sit at the end of the same row, so that no row of tabs takes room from the map.
+ * Everybody in the circle as compact cards, below the card of the chosen person: who is where at a glance.
+ * A tap chooses the person, the map follows.
  */
 @Composable
-fun PeopleStrip(
-    members: List<Member>,
-    pager: PagerState,
-    me: Int,
-    places: Boolean,
-    onSelect: (Int) -> Unit,
-    onPlaces: () -> Unit,
-    onInvite: (() -> Unit)?,
-) {
-    val list = rememberLazyListState()
-    LaunchedEffect(pager.currentPage) {
-        // Keep the chosen person in view in large circles.
-        val visible = list.layoutInfo.visibleItemsInfo
-        if (visible.isNotEmpty() && visible.none { it.index == pager.currentPage }) list.animateScrollToItem(pager.currentPage)
-    }
-    LazyRow(
-        state = list,
-        modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        itemsIndexed(members, key = { _, m -> m.id }) { index, member ->
-            StripItem(if (member.id == me) "Du" else member.name, !places && index == pager.currentPage, { onSelect(index) }) {
-                PersonBadge(member, 40.dp)
+fun PeopleList(members: List<Member>, state: CircleState, me: Int, selected: Int, tick: Int, onSelect: (Int) -> Unit) {
+    val self = state.members.firstOrNull { it.id == me }
+    val context = LocalContext.current
+    // The closed sheet reaches a little below the card: keep the list out of that strip.
+    val gap = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 16.dp
+    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Spacer(Modifier.height(gap))
+        Text(
+            "Alle im Kreis",
+            Modifier.padding(start = 4.dp, top = 8.dp),
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        members.forEachIndexed { index, member ->
+            // The street is known for people whose card was shown before; the others get it once they are chosen.
+            val lines = remember(member, state.places, tick) {
+                personLines(member, state.places, self, member.position?.let { Addresses.of(context, it) })
+            }
+            val chosen = index == selected
+            Surface(
+                onClick = { onSelect(index) },
+                shape = MaterialTheme.shapes.medium,
+                color = if (chosen) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    PersonBadge(member, 40.dp)
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            if (member.id == me) "${member.name} (du)" else member.name,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            lines.headline,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        lines.street?.let {
+                            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        member.trip?.let {
+                            Text(
+                                tripText(it, tick),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.tertiary,
+                            )
+                        }
+                    }
+                    member.position?.battery?.let {
+                        Text("$it %", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
             }
         }
-        item { StripItem("Orte", places, onPlaces) { StripIcon(Icons.Default.Star) } }
-        if (onInvite != null) item { StripItem("Einladen", false, onInvite) { StripIcon(Icons.Default.PersonAdd) } }
     }
 }
 
-@Composable
-private fun StripIcon(icon: ImageVector) {
-    Box(
-        Modifier.size(40.dp).background(MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape),
-        contentAlignment = Alignment.Center,
-    ) { Icon(icon, null) }
-}
-
-@Composable
-private fun StripItem(label: String, chosen: Boolean, onClick: () -> Unit, picture: @Composable () -> Unit) {
-    Column(
-        Modifier
-            .width(60.dp)
-            .clip(MaterialTheme.shapes.small)
-            .background(if (chosen) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
-            .clickable(role = Role.Tab, onClick = onClick)
-            .semantics { selected = chosen }
-            .padding(vertical = 3.dp, horizontal = 1.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        picture()
-        Text(
-            label,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = if (chosen) FontWeight.Bold else FontWeight.Normal,
-            color = if (chosen) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center,
-        )
-    }
+/** "Unterwegs nach Zuhause · ca. 17:45", or "überfällig" once the expected time has passed. */
+internal fun tripText(trip: Trip, @Suppress("UNUSED_PARAMETER") tick: Int): String {
+    val eta = Format.parse(trip.eta)
+    val clock = Format.time(eta)
+    return "Unterwegs nach ${trip.to} · " + if (eta.isBefore(Instant.now())) "erwartet um $clock" else "ca. $clock"
 }
 
 /** The history of the last 24 hours of one person, with the moment it starts at. */
@@ -212,104 +224,85 @@ private fun PersonCard(
     fun toast(text: String) = Toast.makeText(context, text, Toast.LENGTH_LONG).show()
 
     val shown = facts.associate { it.label to it.value }
-    // Said in the freshness line or in the headline already, so not once more as a chip.
-    val chips = facts.filterNot {
-        it.label == "Genauigkeit" || it.label == "Letzte Meldung" || (it.label == "Tempo" && "km/h" in lines.headline)
-    }
+    // The battery joins the freshness line; everything else is in the list below the card.
+    val more = shown["Akku"]?.let { "Akku $it" }.orEmpty()
 
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    if (isMe) "${member.name} (du)" else member.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(lines.headline, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                lines.street?.let {
+    Surface(
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+    ) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                PersonBadge(member, 48.dp)
+                Column(Modifier.weight(1f)) {
                     Text(
-                        it,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        if (isMe) "${member.name} (du)" else member.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
                     )
-                }
-            }
-            if (!isMe && position != null && !paused) {
-                CardAction(Icons.Default.Directions, "Route") { navigate(context, position.lat, position.lon, member.name) }
-            }
-            CardAction(Icons.Default.Timeline, "Verlauf", onHistory)
-            if (!isMe) {
-                CardAction(Icons.Default.MyLocation, "Orten") {
-                    scope.launch {
-                        runCatching { Api.locate(account, member.id) }
-                            .onSuccess {
-                                toast(
-                                    if (it > 0) "Angefragt. Die Position von ${member.name} kommt gleich."
-                                    else "Das Handy von ${member.name} lässt sich gerade nicht wecken.",
-                                )
-                            }
-                            .onFailure { toast(it.localizedMessage ?: "Server nicht erreichbar") }
+                    Text(lines.headline, style = MaterialTheme.typography.bodyMedium)
+                    lines.street?.let {
+                        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
-        }
-
-        if (position != null && !paused) {
-            // Age, time of the report and accuracy in one line.
-            FreshnessLine(
-                Format.parse(position.time), tick,
-                listOfNotNull(shown["Letzte Meldung"], shown["Genauigkeit"]).joinToString(" · "),
-            )
-        } else if (paused) {
-            Text(lines.status, style = MaterialTheme.typography.bodySmall)
-        }
-        FactChips(chips)
-        historyProblem?.let {
-            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
-
-/** An icon with a small word below: three of them fit beside the address. */
-@Composable
-private fun CardAction(icon: ImageVector, label: String, onClick: () -> Unit) {
-    Column(
-        Modifier
-            .clip(MaterialTheme.shapes.small)
-            .clickable(role = Role.Button, onClick = onClick)
-            .widthIn(min = 48.dp)
-            .padding(horizontal = 2.dp, vertical = 2.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box(
-            Modifier.size(36.dp).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) { Icon(icon, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer) }
-        Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1)
-    }
-}
-
-/** The details as small chips that wrap into as few lines as possible. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun FactChips(facts: List<Fact>) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        facts.forEach { fact ->
-            Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                val label = MaterialTheme.colorScheme.onSurfaceVariant
-                Text(
-                    buildAnnotatedString {
-                        withStyle(SpanStyle(color = label)) { append("${fact.label} ") }
-                        withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(fact.value) }
-                    },
-                    Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                    style = MaterialTheme.typography.labelMedium,
-                )
+            member.trip?.let { TripBanner(it, tick) }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Box(Modifier.weight(1f)) {
+                    if (position != null && !paused) {
+                        FreshnessLine(Format.parse(position.time), tick, more)
+                    } else if (paused) {
+                        Text(lines.status, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                if (!isMe && position != null && !paused) {
+                    CardAction(Icons.Default.Directions, "Route") { navigate(context, position.lat, position.lon, member.name) }
+                }
+                CardAction(Icons.Default.Timeline, "Verlauf", onHistory)
+                if (!isMe) {
+                    CardAction(Icons.Default.MyLocation, "Orten") {
+                        scope.launch {
+                            runCatching { Api.locate(account, member.id) }
+                                .onSuccess {
+                                    toast(
+                                        if (it > 0) "Angefragt. Die Position von ${member.name} kommt gleich."
+                                        else "Das Handy von ${member.name} lässt sich gerade nicht wecken.",
+                                    )
+                                }
+                                .onFailure { toast(it.localizedMessage ?: "Server nicht erreichbar") }
+                        }
+                    }
+                }
+            }
+            historyProblem?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
+}
+
+/** "Unterwegs nach Zuhause · ca. 17:45" as a coloured strip. */
+@Composable
+private fun TripBanner(trip: Trip, tick: Int) {
+    Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.tertiaryContainer) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(Icons.Default.DirectionsCar, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onTertiaryContainer)
+            Text(
+                tripText(trip, tick),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onTertiaryContainer,
+            )
+        }
+    }
+}
+
+/** A round tonal icon button; the word is its description for screen readers. */
+@Composable
+private fun CardAction(icon: ImageVector, label: String, onClick: () -> Unit) {
+    FilledTonalIconButton(onClick = onClick) { Icon(icon, label, Modifier.size(20.dp)) }
 }

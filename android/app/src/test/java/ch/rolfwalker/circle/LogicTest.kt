@@ -21,9 +21,11 @@ import ch.rolfwalker.circle.tracking.Fix
 import ch.rolfwalker.circle.tracking.MotionDetector
 import java.time.ZoneId
 import ch.rolfwalker.circle.core.Event
+import ch.rolfwalker.circle.core.eventArrival
 import ch.rolfwalker.circle.core.eventTitle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -88,6 +90,10 @@ class LogicTest {
         assertEquals("Anna ist gut angekommen", eventTitle(base.copy(kind = "checkin", placeName = null)))
         assertEquals("Akku von Anna ist fast leer (12 %)", eventTitle(base.copy(kind = "battery", battery = 12)))
         assertEquals("SOS von Anna", eventTitle(base.copy(kind = "sos")))
+        val trip = base.copy(kind = "trip", placeName = "Zuhause", eta = "2026-12-04T17:45:00Z")
+        assertEquals("Anna ist unterwegs nach «Zuhause»", eventTitle(trip))
+        assertNotNull(eventArrival(trip))
+        assertNull(eventArrival(base))
     }
 
     @Test

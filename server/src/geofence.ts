@@ -1,5 +1,6 @@
 import { pool } from "./db.js";
 import { createEvent } from "./events.js";
+import { broadcast } from "./live.js";
 
 interface Fix {
   lat: number;
@@ -48,7 +49,17 @@ export async function checkPlaces(circleId: number, memberId: number, fix: Fix, 
     const changed = inside
       ? await pool.query("INSERT INTO presence (member_id, place_id) VALUES ($1, $2) ON CONFLICT DO NOTHING", [memberId, place.id])
       : await pool.query("DELETE FROM presence WHERE member_id = $1 AND place_id = $2", [memberId, place.id]);
-    if (!changed.rowCount || silent) continue;
+    if (!changed.rowCount) continue;
+    // Arriving at the announced destination ends the trip.
+    if (inside) {
+      const ended = await pool.query(
+        `UPDATE member SET trip_to = NULL, trip_eta = NULL, trip_since = NULL
+         WHERE id = $1 AND lower(trip_to) = lower($2)`,
+        [memberId, place.name],
+      );
+      if (ended.rowCount) broadcast(circleId, { type: "members" });
+    }
+    if (silent) continue;
     const kind = inside ? "arrival" : "departure";
     await createEvent({
       circleId,
