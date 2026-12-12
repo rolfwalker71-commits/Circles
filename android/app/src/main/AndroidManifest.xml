@@ -110,6 +110,18 @@
         </receiver>
 
         <receiver
+            android:name=".widget.PersonWideWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_person_wide">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_person_wide" />
+        </receiver>
+
+        <receiver
             android:name=".widget.ActionsWidgetReceiver"
             android:exported="true"
             android:label="@string/widget_actions">

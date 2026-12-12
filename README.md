@@ -94,9 +94,10 @@ Im dunklen Design verwenden «Farbig» und «Dezent» einen eigenen, helleren Na
 
 ## Widgets
 
-Vier Widgets für den Startbildschirm, alle in den Farben von Material You: **Mitglieder** (je Person eine Zeile mit
+Fünf Widgets für den Startbildschirm, alle in den Farben von Material You: **Mitglieder** (je Person eine Zeile mit
 Bild, Ort oder Tempo, Strasse, Akku und, falls unterwegs, «→ Ziel · Uhrzeit»), **Person** (eine ausgewählte Person,
-quadratisch oder breit, mit Chip «Unterwegs»), **Mini-Karte** (alle auf einem Kartenausschnitt) und **Schnellknöpfe**
+quadratisch oder breit, mit Chip «Unterwegs»), **Person breit** (4 × 1 oder 4 × 2: Bild, Ort, Strasse, Fahrt,
+Aktualität, Distanz und Akku), **Mini-Karte** (alle auf einem Kartenausschnitt) und **Schnellknöpfe**
 (Angekommen, Unterwegs, Pause, SOS; «Unterwegs» öffnet denselben Dialog wie die App, bei laufender Fahrt steht «Bis
 HH:mm» auf dem Knopf). Zeiten stehen als Uhrzeit da, weil ein Widget nur ab und zu neu gezeichnet wird.
 Sie werden bei Meldungen per Push, während der eigenen Bewegung höchstens einmal pro Minute, sonst etwa alle
