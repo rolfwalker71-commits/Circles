@@ -96,17 +96,17 @@ fun HistoryScreen(account: Account, member: Member, retentionDays: Int, mapStyle
     val view = rememberMapView()
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var style by remember { mutableStateOf<Style?>(null) }
-    val styleUrl = mapStyle.url(isSystemInDarkTheme())
+    val darkMode = isSystemInDarkTheme()
     val density = context.resources.displayMetrics.density
-    LaunchedEffect(view, styleUrl) {
+    LaunchedEffect(view, mapStyle, darkMode) {
         view.getMapAsync { ready ->
             map = ready
-            ready.setStyle(Style.Builder().fromUri(styleUrl)) { loaded ->
+            ready.setStyle(mapStyle.builder(context, darkMode)) { loaded ->
                 loaded.addSource(GeoJsonSource("ways"))
                 loaded.addSource(GeoJsonSource("stays"))
                 loaded.addLayer(LineLayer("ways", "ways").withProperties(
                     // Mint on the dark map, pine on the light ones.
-                    PropertyFactory.lineColor(if (styleUrl.startsWith("asset:")) "#4DF0C0" else "#1F6F5C"),
+                    PropertyFactory.lineColor(if (darkMode && mapStyle != MapStyle.SWISSTOPO && mapStyle != MapStyle.AERIAL) "#4DF0C0" else "#1F6F5C"),
                     PropertyFactory.lineWidth(6f),
                     PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
                     PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),

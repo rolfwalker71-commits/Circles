@@ -108,12 +108,12 @@ fun CircleMap(
     var fitted by remember { mutableStateOf(false) }
     val view = rememberMapView()
 
-    val styleUrl = mapStyle.url(isSystemInDarkTheme())
-    LaunchedEffect(view, styleUrl) {
+    val darkMode = isSystemInDarkTheme()
+    LaunchedEffect(view, mapStyle, darkMode) {
         view.getMapAsync { ready ->
             map = ready
             style = null
-            ready.setStyle(Style.Builder().fromUri(styleUrl)) { loaded ->
+            ready.setStyle(mapStyle.builder(context, darkMode)) { loaded ->
                 loaded.addSource(GeoJsonSource("routes"))
                 loaded.addSource(GeoJsonSource("goals"))
                 loaded.addLayer(LineLayer("routes-edge", "routes").withProperties(

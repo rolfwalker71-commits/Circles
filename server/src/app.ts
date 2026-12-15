@@ -20,7 +20,8 @@ export async function buildApp(config: Config, pusher?: Pusher) {
     reply.header("X-Content-Type-Options", "nosniff");
     reply.header("X-Frame-Options", "DENY");
     reply.header("Referrer-Policy", "no-referrer");
-    reply.header("Cache-Control", "no-store");
+    // Map tiles set their own, so that phones keep them.
+    if (!reply.getHeader("Cache-Control")) reply.header("Cache-Control", "no-store");
     reply.header("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'");
   });
 

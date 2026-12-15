@@ -30,7 +30,7 @@ suspend fun mapSnapshot(context: Context, camera: CameraPosition, width: Int, he
             MapLibre.getInstance(context.applicationContext)
             val dark = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
             val options = MapSnapshotter.Options(width, height)
-                .withStyleBuilder(Style.Builder().fromUri(MapStyle.load(context).url(dark)))
+                .withStyleBuilder(MapStyle.load(context).builder(context, dark))
                 .withCameraPosition(camera)
                 .withPixelRatio(context.resources.displayMetrics.density)
                 .withLogo(false)

@@ -72,6 +72,25 @@ export async function route(from: Point, to: Point, mode: TravelMode): Promise<R
   };
 }
 
+/** One picture of TomTom's map (512 px), passed on so that the key stays here. */
+export async function tile(dark: boolean, z: number, x: number, y: number): Promise<{ type: string; data: Buffer }> {
+  const key = process.env.TOMTOM_API_KEY;
+  if (!key) throw new RoutingError("Routenberechnung ist nicht eingerichtet");
+  const base = process.env.TOMTOM_BASE_URL || "https://api.tomtom.com";
+  const query = new URLSearchParams({ apiVersion: "2", style: dark ? "street-dark" : "street-light", tileSize: "512" });
+  let response: Response;
+  try {
+    response = await fetch(`${base}/maps/orbis/display/raster/tile/${z}/${x}/${y}?${query}`, {
+      headers: { "TomTom-Api-Key": key },
+      signal: AbortSignal.timeout(8000),
+    });
+  } catch {
+    throw new RoutingError("TomTom ist nicht erreichbar");
+  }
+  if (!response.ok) throw new RoutingError("TomTom liefert die Karte nicht");
+  return { type: response.headers.get("content-type") ?? "image/png", data: Buffer.from(await response.arrayBuffer()) };
+}
+
 /** Metres from a position to the segment between two route points (flat approximation, fine at this scale). */
 function toSegment(p: [number, number], a: [number, number], b: [number, number]): number {
   const perDegree = 111_320;

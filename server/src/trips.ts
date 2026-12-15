@@ -4,7 +4,7 @@ import { pool } from "./db.js";
 import { createEvent, endTrip, lastPosition, otherMembers } from "./events.js";
 import { distance } from "./geofence.js";
 import { broadcast } from "./live.js";
-import { offRoute, route, routingAvailable, RoutingError, search, type TravelMode } from "./tomtom.js";
+import { offRoute, route, routingAvailable, RoutingError, search, tile, type TravelMode } from "./tomtom.js";
 
 const point = {
   type: "object",
@@ -51,6 +51,31 @@ export async function tripRoutes(app: FastifyInstance) {
     async (request) => {
       const { q, lat, lon } = request.query;
       return { results: await search(q, lat !== undefined && lon !== undefined ? { lat, lon } : undefined) };
+    },
+  );
+
+  app.get<{ Params: { style: "light" | "dark"; z: number; x: number; y: number } }>(
+    "/api/map/:style/:z/:x/:y",
+    {
+      preHandler: requireDevice,
+      // Moving the map asks for many tiles at once.
+      config: { rateLimit: { max: 2000, timeWindow: "1 minute" } },
+      schema: {
+        params: {
+          type: "object",
+          properties: {
+            style: { type: "string", enum: ["light", "dark"] },
+            z: { type: "integer", minimum: 0, maximum: 22 },
+            x: { type: "integer", minimum: 0, maximum: 4194303 },
+            y: { type: "integer", minimum: 0, maximum: 4194303 },
+          },
+        },
+      },
+    },
+    async (request, reply) => {
+      const { style, z, x, y } = request.params;
+      const picture = await tile(style === "dark", z, x, y);
+      return reply.header("Cache-Control", "private, max-age=86400").type(picture.type).send(picture.data);
     },
   );
 

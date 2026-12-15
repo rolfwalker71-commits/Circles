@@ -87,6 +87,9 @@ Einrichten:
    `TOMTOM_API_KEY: ${TOMTOM_API_KEY:-}`
 4. `docker compose pull && docker compose up -d`. Im Log steht dann «Routen über TomTom sind eingerichtet».
 
+Mit Schlüssel gibt es zusätzlich den Kartenstil **TomTom** (hell und dunkel); er läuft über den eigenen Server und wird
+bei laufender Route automatisch verwendet.
+
 Der Schlüssel bleibt auf dem Server. TomTom erhält Start, Ziel und während der Fahrt die aktuelle Position, ohne Namen.
 Positionen an TomTom gehen nur bei laufender Route.
 

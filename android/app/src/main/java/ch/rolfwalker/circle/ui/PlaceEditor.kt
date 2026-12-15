@@ -81,13 +81,13 @@ fun PlaceEditor(account: Account, place: Place, mapStyle: MapStyle, onClose: (sa
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var metresPerPixel by remember { mutableDoubleStateOf(0.0) }
     val view = rememberMapView(LatLng(place.lat, place.lon), 15.0)
-    val styleUrl = mapStyle.url(isSystemInDarkTheme())
+    val darkMode = isSystemInDarkTheme()
     BackHandler { onClose(false) }
 
-    LaunchedEffect(view, styleUrl) {
+    LaunchedEffect(view, mapStyle, darkMode) {
         view.getMapAsync {
             map = it
-            it.setStyle(Style.Builder().fromUri(styleUrl))
+            it.setStyle(mapStyle.builder(context, darkMode))
         }
     }
     DisposableEffect(map) {

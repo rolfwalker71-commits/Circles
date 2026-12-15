@@ -351,7 +351,9 @@ fun MapScreen(
     }
     val mapArea: @Composable (Int, Modifier) -> Unit = { inset, modifier ->
         Box(modifier.clipToBounds()) {
-            CircleMap(members, places, focus, mapStyle, inset, Modifier.fillMaxSize(), spot, routes)
+            // A running route is shown on TomTom's own map.
+            val shownStyle = if (routes.isNotEmpty() && state?.routing == true) MapStyle.TOMTOM else mapStyle
+            CircleMap(members, places, focus, shownStyle, inset, Modifier.fillMaxSize(), spot, routes)
             Surface(
                 Modifier.align(Alignment.TopStart).statusBarsPadding().padding(12.dp),
                 shape = MaterialTheme.shapes.large,
@@ -388,7 +390,7 @@ fun MapScreen(
                 Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                StyleButton(mapStyle, choose)
+                StyleButton(mapStyle, state?.routing == true, choose)
                 SmallFloatingActionButton(onClick = onSettings, containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
                     Icon(Icons.Default.Settings, "Einstellungen")
                 }
@@ -447,14 +449,14 @@ fun MapScreen(
 }
 
 @Composable
-private fun StyleButton(current: MapStyle, onStyle: (MapStyle) -> Unit) {
+private fun StyleButton(current: MapStyle, tomtom: Boolean, onStyle: (MapStyle) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         SmallFloatingActionButton(onClick = { open = true }, containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
             Icon(Icons.Default.Layers, "Kartenstil")
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            MapStyle.entries.forEach { style ->
+            MapStyle.entries.filter { tomtom || it != MapStyle.TOMTOM }.forEach { style ->
                 DropdownMenuItem(
                     text = { Text(style.label) },
                     trailingIcon = { if (style == current) Icon(Icons.Default.Check, "ausgewählt") },

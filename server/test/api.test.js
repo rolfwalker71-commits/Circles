@@ -261,6 +261,10 @@ test("Unterwegs mit Route, Verspätung und Ankunft", async () => {
   const fake = createServer((request, response) => {
     asked.push(request.url);
     response.setHeader("content-type", "application/json");
+    if (request.url.startsWith("/maps/")) {
+      response.setHeader("content-type", "image/png");
+      return response.end("bild");
+    }
     if (request.url.startsWith("/search/")) {
       return response.end(JSON.stringify({ results: [{ poi: { name: "Bahnhof" }, address: { freeformAddress: "Bahnhofplatz 1, Bern" }, position: { lat: 46.949, lon: 7.439 } }] }));
     }
@@ -284,6 +288,11 @@ test("Unterwegs mit Route, Verspätung und Ankunft", async () => {
   process.env.TOMTOM_BASE_URL = `http://127.0.0.1:${fake.address().port}`;
 
   assert.equal((await call("GET", "/api/route/search?q=Bern", bearer(uma.token))).json().results[0].name, "Bahnhof");
+  const picture = await call("GET", "/api/map/dark/14/8580/5738", bearer(uma.token));
+  assert.equal(picture.body, "bild");
+  assert.equal(picture.headers["cache-control"], "private, max-age=86400");
+  assert.match(asked.at(-1), /street-dark/);
+  assert.equal((await call("GET", "/api/map/dark/14/8580/5738")).statusCode, 401);
   assert.equal((await put({ to: "Bahnhof", destination })).statusCode, 409, "no position yet");
   await call("POST", "/api/positions", bearer(uma.token), { positions: [position()] });
   assert.equal((await put({ to: "Bahnhof", destination, recipients: [999999] })).statusCode, 400);
