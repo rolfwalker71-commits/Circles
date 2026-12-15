@@ -282,6 +282,13 @@ private fun PersonCard(
     }
 }
 
+/** " · 12 km · 5 min Stau" for a routed trip. */
+private fun tripDetails(trip: Trip): String =
+    listOfNotNull(
+        trip.metres?.let { Format.length(it) },
+        trip.delaySeconds?.takeIf { it >= 60 }?.let { "${it / 60} min Stau" },
+    ).joinToString("") { " · $it" }
+
 /** "Unterwegs nach Zuhause · ca. 17:45" as a coloured strip. */
 @Composable
 private fun TripBanner(trip: Trip, tick: Int) {
@@ -293,7 +300,7 @@ private fun TripBanner(trip: Trip, tick: Int) {
         ) {
             Icon(Icons.Default.DirectionsCar, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onTertiaryContainer)
             Text(
-                tripText(trip, tick),
+                tripText(trip, tick) + tripDetails(trip),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onTertiaryContainer,
             )

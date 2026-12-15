@@ -41,6 +41,13 @@ object Format {
 
     fun dateTime(at: Instant, zone: ZoneId = ZoneId.systemDefault()): String = dateTime.format(at.atZone(zone))
 
+    /** "850 m" or "12.3 km"; from 10 km on without decimals. */
+    fun length(metres: Int): String = when {
+        metres < 1000 -> "$metres m"
+        metres < 10_000 -> String.format(Locale.ROOT, "%.1f km", metres / 1000.0)
+        else -> "${(metres + 500) / 1000} km"
+    }
+
     fun initials(name: String): String =
         name.trim().split(Regex("\\s+")).take(2).mapNotNull { it.firstOrNull()?.uppercase() }.joinToString("")
 }

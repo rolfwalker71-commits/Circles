@@ -87,11 +87,28 @@ object Api {
         call("${account.server}/api/events", account.token, json.encodeToString(ReportBody(kind, here)))
     }
 
-    /** Tells the others that the person is on the way to [to] and expects to arrive in [minutes]. */
-    suspend fun startTrip(account: Account, to: String, minutes: Int) {
-        val body = JsonObject(mapOf("to" to JsonPrimitive(to), "minutes" to JsonPrimitive(minutes))).toString()
-        call("${account.server}/api/me/trip", account.token, body, "PUT")
+    @Serializable private data class SearchResult(val results: List<Found>)
+    @Serializable private data class PreviewBody(val to: LatLon, val mode: String, val from: LatLon? = null)
+
+    /** Tells the others that the person is on the way. */
+    suspend fun startTrip(account: Account, trip: TripRequest) {
+        call("${account.server}/api/me/trip", account.token, json.encodeToString(trip), "PUT")
     }
+
+    suspend fun searchDestination(account: Account, text: String, near: LatLon?): List<Found> {
+        val bias = near?.let { "&lat=${it.lat}&lon=${it.lon}" }.orEmpty()
+        val query = java.net.URLEncoder.encode(text, "UTF-8")
+        return json.decodeFromString<SearchResult>(call("${account.server}/api/route/search?q=$query$bias", account.token)).results
+    }
+
+    suspend fun previewRoute(account: Account, to: LatLon, mode: String, from: LatLon?): Route =
+        json.decodeFromString(
+            call("${account.server}/api/route/preview", account.token, json.encodeToString(PreviewBody(to, mode, from))),
+        )
+
+    /** The route of somebody's running trip. */
+    suspend fun route(account: Account, memberId: Int): Route =
+        json.decodeFromString(call("${account.server}/api/members/$memberId/route", account.token))
 
     suspend fun endTrip(account: Account) {
         call("${account.server}/api/me/trip", account.token, method = "DELETE")

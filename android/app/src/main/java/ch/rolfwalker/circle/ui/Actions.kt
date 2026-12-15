@@ -59,7 +59,15 @@ import kotlinx.coroutines.launch
 
 /** "Arrived safely", "on my way", SOS and pausing the own location. [onChanged] reloads the circle. */
 @Composable
-fun ActionRow(account: Account, pausedUntil: Long, trip: Trip?, places: List<Place>, onChanged: () -> Unit) {
+fun ActionRow(
+    account: Account,
+    pausedUntil: Long,
+    trip: Trip?,
+    places: List<Place>,
+    others: List<Member>,
+    routing: Boolean,
+    onChanged: () -> Unit,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var sos by remember { mutableStateOf(false) }
@@ -129,13 +137,16 @@ fun ActionRow(account: Account, pausedUntil: Long, trip: Trip?, places: List<Pla
 
     if (travelling) {
         TripDialog(
+            account = account,
             current = trip,
             places = places,
-            onStart = { to, minutes ->
+            others = others,
+            routing = routing,
+            onStart = { request ->
                 travelling = false
                 scope.launch {
-                    runCatching { Api.startTrip(account, to, minutes) }
-                        .onSuccess { toast("Dein Kreis weiss jetzt, dass du unterwegs bist."); onChanged() }
+                    runCatching { Api.startTrip(account, request) }
+                        .onSuccess { toast("Unterwegs ist gemeldet."); onChanged() }
                         .onFailure { toast("Nicht gesendet: ${it.localizedMessage ?: "Server nicht erreichbar"}") }
                 }
             },
@@ -155,69 +166,6 @@ fun ActionRow(account: Account, pausedUntil: Long, trip: Trip?, places: List<Pla
 /** "1 h 15 min" or "20 min". */
 internal fun duration(minutes: Int): String =
     if (minutes < 60) "$minutes min" else "${minutes / 60} h" + (if (minutes % 60 > 0) " ${minutes % 60} min" else "")
-
-/** Where to and how long it takes: sent to the circle, which then sees the expected arrival. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-internal fun TripDialog(
-    current: Trip?,
-    places: List<Place>,
-    onStart: (String, Int) -> Unit,
-    onEnd: () -> Unit,
-    onCancel: () -> Unit,
-) {
-    var to by remember { mutableStateOf(current?.to.orEmpty()) }
-    var minutes by remember {
-        val left = current?.let { ((Format.parse(it.eta).epochSecond - Instant.now().epochSecond) / 60).toInt() }
-        mutableIntStateOf((left ?: 20).coerceIn(5, 720))
-    }
-    val arrival = remember(minutes) { Format.time(Instant.now().plusSeconds(minutes * 60L)) }
-    AlertDialog(
-        onDismissRequest = onCancel,
-        title = { Text(if (current == null) "Unterwegs melden" else "Unterwegs ändern") },
-        text = {
-            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
-                    to, { to = it.take(60) },
-                    label = { Text("Wohin?") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                if (places.isNotEmpty()) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        places.forEach { place ->
-                            FilterChip(
-                                selected = to.equals(place.name, ignoreCase = true),
-                                onClick = { to = place.name },
-                                label = { Text(place.name) },
-                            )
-                        }
-                    }
-                }
-                Text("Ankunft in", style = MaterialTheme.typography.labelLarge)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(10, 20, 30, 45, 60, 90).forEach { m ->
-                        FilterChip(selected = minutes == m, onClick = { minutes = m }, label = { Text(duration(m)) })
-                    }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TextButton(onClick = { minutes = (minutes - 5).coerceAtLeast(5) }) { Text("−5") }
-                    Text(
-                        "${duration(minutes)} · ca. $arrival",
-                        Modifier.weight(1f),
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        textAlign = TextAlign.Center,
-                    )
-                    TextButton(onClick = { minutes = (minutes + 5).coerceAtMost(720) }) { Text("+5") }
-                }
-                if (current != null) TextButton(onClick = onEnd) { Text("Unterwegs beenden") }
-            }
-        },
-        confirmButton = { TextButton(enabled = to.isNotBlank(), onClick = { onStart(to.trim(), minutes) }) { Text("Melden") } },
-        dismissButton = { TextButton(onClick = onCancel) { Text("Abbrechen") } },
-    )
-}
 
 /** One line that shrinks before it is cut off: narrow phones with a large system font. */
 @Composable

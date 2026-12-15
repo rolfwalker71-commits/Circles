@@ -4,6 +4,7 @@ import type { Config } from "../config.js";
 import { pool } from "../db.js";
 import { otherMembers } from "../events.js";
 import { checkBattery, checkPlaces } from "../geofence.js";
+import { routingAvailable } from "../tomtom.js";
 import { createInvite, inviteBody, type InviteRequest } from "../invites.js";
 import { addClient, broadcast } from "../live.js";
 import { listMembers } from "../members.js";
@@ -101,11 +102,12 @@ export function apiRoutes(config: Config) {
     app.get("/api/circle", { preHandler: requireDevice }, async (request) => {
       const { circleId, memberId } = request.session;
       const { rows } = await pool.query("SELECT name FROM circle WHERE id = $1", [circleId]);
-      const members = await listMembers(circleId);
+      const members = await listMembers(circleId, memberId);
       return {
         name: rows[0].name,
         me: memberId,
         retentionDays: config.retentionDays,
+        routing: routingAvailable(),
         members: members.map(({ devices, ...member }) => member),
         places: await listPlaces(circleId),
         subscriptions: await listSubscriptions(memberId),

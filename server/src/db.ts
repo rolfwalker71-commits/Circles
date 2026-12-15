@@ -102,6 +102,12 @@ const migrations: string[] = [
   ALTER TABLE member ADD COLUMN trip_to text, ADD COLUMN trip_eta timestamptz, ADD COLUMN trip_since timestamptz;
   ALTER TABLE event ADD COLUMN eta timestamptz;
   `,
+  `
+  ALTER TABLE member ADD COLUMN trip_recipients int[], ADD COLUMN trip_lat double precision,
+    ADD COLUMN trip_lon double precision, ADD COLUMN trip_mode text, ADD COLUMN trip_alert_minutes int,
+    ADD COLUMN trip_notified_eta timestamptz, ADD COLUMN trip_route jsonb, ADD COLUMN trip_metres int,
+    ADD COLUMN trip_delay int, ADD COLUMN trip_routed_at timestamptz;
+  `,
 ];
 
 export async function migrate(circleName: string): Promise<void> {

@@ -4,7 +4,7 @@ import { pool } from "./db.js";
 import { broadcast } from "./live.js";
 import type { Pusher } from "./push.js";
 
-export type EventKind = "arrival" | "departure" | "sos" | "checkin" | "battery" | "trip";
+export type EventKind = "arrival" | "departure" | "sos" | "checkin" | "battery" | "trip" | "delay";
 
 export interface Where {
   lat: number;
@@ -60,7 +60,7 @@ async function push(memberIds: number[], type: "events" | "locate" = "events"): 
 }
 
 /** The newest position of a person from the last hour, if they are not paused. */
-async function lastPosition(memberId: number): Promise<Where | undefined> {
+export async function lastPosition(memberId: number): Promise<Where | undefined> {
   const paused = await pool.query("SELECT 1 FROM member WHERE id = $1 AND paused_until > now()", [memberId]);
   if (paused.rowCount) return undefined;
   return (
@@ -73,12 +73,14 @@ async function lastPosition(memberId: number): Promise<Where | undefined> {
   ).rows[0];
 }
 
+/** Every column of an announced trip, emptied. */
+export const NO_TRIP = `trip_to = NULL, trip_eta = NULL, trip_since = NULL, trip_recipients = NULL, trip_lat = NULL,
+  trip_lon = NULL, trip_mode = NULL, trip_alert_minutes = NULL, trip_notified_eta = NULL, trip_route = NULL,
+  trip_metres = NULL, trip_delay = NULL, trip_routed_at = NULL`;
+
 /** Ends the announced trip of a person; true if there was one. */
 export async function endTrip(circleId: number, memberId: number): Promise<boolean> {
-  const { rowCount } = await pool.query(
-    "UPDATE member SET trip_to = NULL, trip_eta = NULL, trip_since = NULL WHERE id = $1 AND trip_to IS NOT NULL",
-    [memberId],
-  );
+  const { rowCount } = await pool.query(`UPDATE member SET ${NO_TRIP} WHERE id = $1 AND trip_to IS NOT NULL`, [memberId]);
   if (rowCount) broadcast(circleId, { type: "members" });
   return !!rowCount;
 }
@@ -226,46 +228,6 @@ export async function eventRoutes(app: FastifyInstance) {
       );
       broadcast(circleId, { type: "members" });
       return rows[0];
-    },
-  );
-
-  // "On my way to ...": tells the others where to and when to expect the person. Ends with "arrived safely",
-  // on arriving at a favourite of the same name, with DELETE, or two hours after the expected time.
-  app.put<{ Body: { to: string; minutes: number } }>(
-    "/api/me/trip",
-    {
-      preHandler: requireDevice,
-      config: { rateLimit: { max: 10, timeWindow: "1 minute" } },
-      schema: {
-        body: {
-          type: "object",
-          required: ["to", "minutes"],
-          properties: {
-            to: { type: "string", minLength: 1, maxLength: 60 },
-            minutes: { type: "integer", minimum: 1, maximum: 720 },
-          },
-        },
-      },
-    },
-    async (request, reply) => {
-      const { memberId, circleId } = request.session;
-      const to = request.body.to.trim();
-      if (!to) return reply.code(400).send({ error: "Ziel fehlt" });
-      const eta = new Date(Date.now() + request.body.minutes * 60_000);
-      await pool.query("UPDATE member SET trip_to = $2, trip_eta = $3, trip_since = now() WHERE id = $1", [memberId, to, eta]);
-      broadcast(circleId, { type: "members" });
-      const recipients = await otherMembers(circleId, memberId);
-      await createEvent({ circleId, memberId, kind: "trip", placeName: to, eta, at: await lastPosition(memberId), recipients });
-      return reply.code(201).send({ to, eta, informed: recipients.length });
-    },
-  );
-
-  app.delete(
-    "/api/me/trip",
-    { preHandler: requireDevice },
-    async (request, reply) => {
-      await endTrip(request.session.circleId, request.session.memberId);
-      return reply.code(204).send();
     },
   );
 }

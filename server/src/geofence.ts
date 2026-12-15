@@ -1,5 +1,5 @@
 import { pool } from "./db.js";
-import { createEvent } from "./events.js";
+import { createEvent, NO_TRIP, otherMembers } from "./events.js";
 import { broadcast } from "./live.js";
 
 interface Fix {
@@ -50,14 +50,20 @@ export async function checkPlaces(circleId: number, memberId: number, fix: Fix, 
       ? await pool.query("INSERT INTO presence (member_id, place_id) VALUES ($1, $2) ON CONFLICT DO NOTHING", [memberId, place.id])
       : await pool.query("DELETE FROM presence WHERE member_id = $1 AND place_id = $2", [memberId, place.id]);
     if (!changed.rowCount) continue;
-    // Arriving at the announced destination ends the trip.
+    // Arriving at the announced destination ends the trip; those it was announced to hear of the arrival.
+    let announced: number[] = [];
     if (inside) {
+      const trip = await pool.query(
+        "SELECT trip_recipients AS recipients FROM member WHERE id = $1 AND lower(trip_to) = lower($2) AND trip_lat IS NOT NULL",
+        [memberId, place.name],
+      );
       const ended = await pool.query(
-        `UPDATE member SET trip_to = NULL, trip_eta = NULL, trip_since = NULL
+        `UPDATE member SET ${NO_TRIP}
          WHERE id = $1 AND lower(trip_to) = lower($2)`,
         [memberId, place.name],
       );
       if (ended.rowCount) broadcast(circleId, { type: "members" });
+      if (trip.rowCount) announced = trip.rows[0].recipients ?? (await otherMembers(circleId, memberId));
     }
     if (silent) continue;
     const kind = inside ? "arrival" : "departure";
@@ -68,7 +74,7 @@ export async function checkPlaces(circleId: number, memberId: number, fix: Fix, 
       placeId: place.id,
       placeName: place.name,
       at: fix,
-      recipients: await subscribers(place.id, memberId, kind),
+      recipients: [...new Set([...announced, ...(await subscribers(place.id, memberId, kind))])],
     });
   }
 }

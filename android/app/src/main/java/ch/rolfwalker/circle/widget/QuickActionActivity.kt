@@ -69,9 +69,12 @@ class QuickActionActivity : ComponentActivity() {
                     }
                     circle?.let { state ->
                         TripDialog(
+                            account = account,
+                            others = state.members.filter { it.id != state.me },
+                            routing = state.routing,
                             current = state.members.firstOrNull { it.id == state.me }?.trip,
                             places = state.places,
-                            onStart = { to, minutes -> trip(account) { Api.startTrip(account, to, minutes) } },
+                            onStart = { request -> trip(account) { Api.startTrip(account, request) } },
                             onEnd = { trip(account) { Api.endTrip(account) } },
                             onCancel = ::finish,
                         )

@@ -33,9 +33,9 @@ after(async () => {
 
 const call = (method, url, headers, payload) => app.inject({ method, url, headers, payload });
 
-async function join(name, role = "member") {
+async function join(name, role = "member", headers = {}) {
   const invite = (await call("POST", "/api/admin/invites", admin, { name, role })).json();
-  const response = await call("POST", "/api/join", {}, { code: invite.code, model: "Testgerät" });
+  const response = await call("POST", "/api/join", headers, { code: invite.code, model: "Testgerät" });
   assert.equal(response.statusCode, 201);
   return { ...response.json(), code: invite.code };
 }
@@ -251,4 +251,69 @@ test("Verlauf, Ereignisort und Ortung auf Abruf", async () => {
   await call("PUT", "/api/me/trip", bearer(ida.token), { to: "Arbeit", minutes: 5 });
   assert.equal((await call("DELETE", "/api/me/trip", bearer(ida.token))).statusCode, 204);
   assert.equal(await idaTrip(), null);
+});
+
+test("Unterwegs mit Route, Verspätung und Ankunft", async () => {
+  const { createServer } = await import("node:http");
+  const { refreshTrips } = await import("../dist/trips.js");
+  let seconds = 600;
+  const asked = [];
+  const fake = createServer((request, response) => {
+    asked.push(request.url);
+    response.setHeader("content-type", "application/json");
+    if (request.url.startsWith("/search/")) {
+      return response.end(JSON.stringify({ results: [{ poi: { name: "Bahnhof" }, address: { freeformAddress: "Bahnhofplatz 1, Bern" }, position: { lat: 46.949, lon: 7.439 } }] }));
+    }
+    response.end(JSON.stringify({ routes: [{ summary: { lengthInMeters: 5000, travelTimeInSeconds: seconds, trafficDelayInSeconds: 0 },
+      legs: [{ points: [{ latitude: 47.3769, longitude: 8.5417 }, { latitude: 46.949, longitude: 7.439 }] }] }] }));
+  });
+  await new Promise((resolve) => fake.listen(0, "127.0.0.1", resolve));
+
+  const uma = await join("Uma", "member", { "x-forwarded-for": "198.51.100.7" });
+  const vera = await join("Vera", "member", { "x-forwarded-for": "198.51.100.7" });
+  const wim = await join("Wim", "member", { "x-forwarded-for": "198.51.100.7" });
+  const destination = { lat: 46.949, lon: 7.439 };
+  const put = (body) => call("PUT", "/api/me/trip", bearer(uma.token), body);
+  const tripSeenBy = async (who) => (await call("GET", "/api/circle", bearer(who.token))).json().members.find((m) => m.id === uma.memberId).trip;
+  const events = async (who) => (await call("GET", "/api/events", bearer(who.token))).json().events.filter((e) => e.memberId === uma.memberId);
+  const again = () => pool.query("UPDATE member SET trip_routed_at = now() - interval '4 minutes' WHERE id = $1", [uma.memberId]);
+
+  delete process.env.TOMTOM_API_KEY;
+  assert.equal((await call("GET", "/api/route/search?q=Bern", bearer(uma.token))).statusCode, 503);
+  process.env.TOMTOM_API_KEY = "test";
+  process.env.TOMTOM_BASE_URL = `http://127.0.0.1:${fake.address().port}`;
+
+  assert.equal((await call("GET", "/api/route/search?q=Bern", bearer(uma.token))).json().results[0].name, "Bahnhof");
+  assert.equal((await put({ to: "Bahnhof", destination })).statusCode, 409, "no position yet");
+  await call("POST", "/api/positions", bearer(uma.token), { positions: [position()] });
+  assert.equal((await put({ to: "Bahnhof", destination, recipients: [999999] })).statusCode, 400);
+  assert.equal((await put({ to: "Bahnhof", destination, recipients: [vera.memberId] })).json().informed, 1);
+  assert.equal((await tripSeenBy(vera)).metres, 5000);
+  assert.equal(await tripSeenBy(wim), null, "not announced to him");
+  assert.equal((await call("GET", `/api/members/${uma.memberId}/route`, bearer(vera.token))).json().points.length, 2);
+  assert.equal((await call("GET", `/api/members/${uma.memberId}/route`, bearer(wim.token))).statusCode, 404);
+
+  const before = asked.length;
+  await refreshTrips();
+  assert.equal(asked.length, before, "not again within three minutes");
+  seconds = 600 + 9 * 60;
+  await again();
+  await refreshTrips();
+  assert.deepEqual((await events(vera)).map((e) => e.kind), ["trip"], "nine minutes are below the threshold");
+  seconds = 600 + 11 * 60;
+  await again();
+  await refreshTrips();
+  await again();
+  await refreshTrips();
+  assert.deepEqual((await events(vera)).map((e) => e.kind), ["trip", "delay"], "reported once");
+  assert.equal((await events(wim)).length, 0);
+
+  await call("POST", "/api/positions", bearer(uma.token), { positions: [{ ...position(1), ...destination }] });
+  await refreshTrips();
+  assert.equal(await tripSeenBy(vera), null);
+  assert.equal((await events(vera)).at(-1).kind, "arrival");
+
+  delete process.env.TOMTOM_API_KEY;
+  delete process.env.TOMTOM_BASE_URL;
+  fake.close();
 });

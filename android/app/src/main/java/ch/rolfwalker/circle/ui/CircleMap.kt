@@ -26,12 +26,14 @@ import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
 import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory
 import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
+import org.maplibre.geojson.LineString
 import org.maplibre.geojson.Point
 
 /** A place from a notification, marked on the map until closed. */
@@ -96,6 +98,8 @@ fun CircleMap(
     bottomInset: Int,
     modifier: Modifier = Modifier,
     spot: Spot? = null,
+    /** Routes of the running trips, keyed by trip so that a new one moves the camera to it. */
+    routes: Map<String, List<List<Double>>> = emptyMap(),
 ) {
     val context = LocalContext.current
     val density = context.resources.displayMetrics.density
@@ -110,6 +114,26 @@ fun CircleMap(
             map = ready
             style = null
             ready.setStyle(Style.Builder().fromUri(styleUrl)) { loaded ->
+                loaded.addSource(GeoJsonSource("routes"))
+                loaded.addSource(GeoJsonSource("goals"))
+                loaded.addLayer(LineLayer("routes-edge", "routes").withProperties(
+                    PropertyFactory.lineColor("#FFFFFF"),
+                    PropertyFactory.lineWidth(8f),
+                    PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+                    PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+                ))
+                loaded.addLayer(LineLayer("routes", "routes").withProperties(
+                    PropertyFactory.lineColor("#2F6FED"),
+                    PropertyFactory.lineWidth(5f),
+                    PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+                    PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+                ))
+                loaded.addLayer(CircleLayer("goals", "goals").withProperties(
+                    PropertyFactory.circleRadius(8f),
+                    PropertyFactory.circleColor("#2F6FED"),
+                    PropertyFactory.circleStrokeColor("#FFFFFF"),
+                    PropertyFactory.circleStrokeWidth(3f),
+                ))
                 loaded.addSource(GeoJsonSource("places"))
                 loaded.addSource(GeoJsonSource("members"))
                 loaded.addSource(GeoJsonSource("spot"))
@@ -172,6 +196,34 @@ fun CircleMap(
             }
             map?.moveCamera(update)
         }
+    }
+
+    LaunchedEffect(style, routes) {
+        val current = style?.takeIf { it.isFullyLoaded } ?: return@LaunchedEffect
+        val lines = routes.values.filter { it.size > 1 }.map { line -> line.map { Point.fromLngLat(it[1], it[0]) } }
+        current.getSourceAs<GeoJsonSource>("routes")?.setGeoJson(
+            FeatureCollection.fromFeatures(lines.map { Feature.fromGeometry(LineString.fromLngLats(it)) }),
+        )
+        current.getSourceAs<GeoJsonSource>("goals")?.setGeoJson(
+            FeatureCollection.fromFeatures(lines.map { Feature.fromGeometry(it.last()) }),
+        )
+    }
+
+    // Show a newly announced route as a whole, once.
+    var shown by remember { mutableStateOf(emptySet<String>()) }
+    LaunchedEffect(map, routes.keys) {
+        val ready = map ?: return@LaunchedEffect
+        val fresh = routes.entries.firstOrNull { it.key !in shown && it.value.size > 1 } ?: return@LaunchedEffect
+        shown = routes.keys.toSet()
+        if (spot != null) return@LaunchedEffect
+        fitted = true
+        val side = (48 * density).toInt()
+        ready.animateCamera(
+            CameraUpdateFactory.newLatLngBounds(
+                LatLngBounds.Builder().includes(fresh.value.map { LatLng(it[0], it[1]) }).build(),
+                side, side * 3, side + side / 2, side + bottomInset,
+            ),
+        )
     }
 
     LaunchedEffect(style, spot) {

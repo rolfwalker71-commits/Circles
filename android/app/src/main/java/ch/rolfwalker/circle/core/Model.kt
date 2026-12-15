@@ -27,7 +27,50 @@ data class Member(
 
 /** "On my way to [to]", expected at [eta]. */
 @Serializable
-data class Trip(val to: String, val eta: String, val since: String? = null)
+data class Trip(
+    val to: String,
+    val eta: String,
+    val since: String? = null,
+    /** Destination and route data; null for a trip with a time entered by hand. */
+    val lat: Double? = null,
+    val lon: Double? = null,
+    val mode: String? = null,
+    val metres: Int? = null,
+    val delaySeconds: Int? = null,
+    /** When the server last calculated the route. */
+    val routedAt: String? = null,
+)
+
+/** A search hit of the server (TomTom). */
+@Serializable
+data class Found(val name: String, val address: String = "", val lat: Double, val lon: Double)
+
+/** A calculated route; [points] are [lat, lon] pairs. */
+@Serializable
+data class Route(
+    val metres: Int = 0,
+    val seconds: Int = 0,
+    val delaySeconds: Int = 0,
+    val points: List<List<Double>> = emptyList(),
+)
+
+@Serializable
+data class LatLon(val lat: Double, val lon: Double)
+
+/**
+ * What "on my way" sends: either [minutes] entered by hand, or a [destination] the server routes to.
+ * [recipients] null means the whole circle.
+ */
+@Serializable
+data class TripRequest(
+    val to: String,
+    val alertMinutes: Int,
+    val minutes: Int? = null,
+    val destination: LatLon? = null,
+    val from: LatLon? = null,
+    val mode: String? = null,
+    val recipients: List<Int>? = null,
+)
 
 @Serializable
 data class Place(
@@ -47,6 +90,8 @@ data class CircleState(
     val members: List<Member>,
     val places: List<Place> = emptyList(),
     val subscriptions: List<Subscription> = emptyList(),
+    /** True if the server can calculate routes. */
+    val routing: Boolean = false,
 )
 
 /** What this person wants to be told about: [memberId] arriving at or leaving [placeId]. */

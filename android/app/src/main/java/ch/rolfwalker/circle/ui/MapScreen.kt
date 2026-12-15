@@ -299,7 +299,7 @@ fun MapScreen(
                     if (tab == 0) {
                         if (loadedState != null) PersonPager(account, loadedState, people, pager, tick) { history = it.id }
                         val me = members.firstOrNull { it.id == account.memberId }
-                        ActionRow(account, Format.millis(me?.pausedUntil), me?.trip, places) { messages.trySend(LiveMessage("members")) }
+                        ActionRow(account, Format.millis(me?.pausedUntil), me?.trip, places, members.filter { it.id != me?.id }, state?.routing == true) { messages.trySend(LiveMessage("members")) }
                     }
                 }
             }
@@ -339,9 +339,19 @@ fun MapScreen(
     }
     val loaded = remember(loadedAt, tick) { loadedAt?.let { age(it) } }
     val status = listOfNotNull(error ?: if (live) "Live" else "Verzögert", loaded?.let { "Stand $it" }).joinToString(" · ")
+    // The routes of the running trips, fetched again whenever the server has calculated a new one.
+    var routes by remember { mutableStateOf<Map<String, List<List<Double>>>>(emptyMap()) }
+    val travelling = members.filter { it.trip?.lat != null }
+    androidx.compose.runtime.LaunchedEffect(travelling.map { "${it.id} ${it.trip?.since} ${it.trip?.routedAt}" }) {
+        routes = travelling.mapNotNull { member ->
+            val key = "${member.id} ${member.trip?.since}"
+            val points = runCatching { Api.route(account, member.id).points }.getOrNull() ?: routes[key]
+            points?.let { key to it }
+        }.toMap()
+    }
     val mapArea: @Composable (Int, Modifier) -> Unit = { inset, modifier ->
         Box(modifier.clipToBounds()) {
-            CircleMap(members, places, focus, mapStyle, inset, Modifier.fillMaxSize(), spot)
+            CircleMap(members, places, focus, mapStyle, inset, Modifier.fillMaxSize(), spot, routes)
             Surface(
                 Modifier.align(Alignment.TopStart).statusBarsPadding().padding(12.dp),
                 shape = MaterialTheme.shapes.large,

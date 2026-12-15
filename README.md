@@ -42,12 +42,13 @@ Port 5454 nicht direkt ins Internet weiterleiten: Der Server erwartet genau eine
 | `PORT` | `5454` | Port auf dem Docker-Host |
 | `CIRCLE_NAME` | `Familie` | Name des Kreises (nur beim ersten Start) |
 | `RETENTION_DAYS` | `30` | Aufbewahrung der Positionen in Tagen |
+| `TOMTOM_API_KEY` | leer | Schlüssel für Routen und berechnete Ankunftszeiten |
 | `INVITE_HOURS` | `24` | Gültigkeit einer Einladung in Stunden |
 | `TAG` | `latest` | Image-Version |
 
 ## Meldungen und Push (Firebase)
 
-Ankunft und Abfahrt bei Favoriten (pro Person wählbar), SOS, «Angekommen», «Unterwegs» (Ziel und Ankunftszeit an den Kreis melden, endet bei «Angekommen» oder bei Ankunft am gleichnamigen Favoriten), Akkuwarnung bei 15 % und Pause.
+Ankunft und Abfahrt bei Favoriten (pro Person wählbar), SOS, «Angekommen», «Unterwegs» (siehe unten), Verspätung, Akkuwarnung bei 15 % und Pause.
 Ohne Firebase funktionieren die Meldungen auch, kommen aber verzögert an (beim nächsten Senden der Position,
 spätestens etwa nach 15 min). Für sofortige Meldungen:
 
@@ -69,6 +70,25 @@ mit dem Bild der Person. Antippen öffnet Circle an dieser Stelle, «In Karten �
 Unter **Einstellungen → Meldungen** schaltet jede Person auf ihrem Handy Ankunft, Abfahrt, «Unterwegs», «Angekommen» und
 «Akku fast leer» ein oder aus. SOS bleibt immer an. «Ton und Anzeige in Android» öffnet die Android-Einstellungen,
 dort lässt sich jede Art einzeln stumm schalten oder anders vertonen.
+
+## Unterwegs mit Route (TomTom)
+
+Mit einem TomTom-Schlüssel sucht man bei «Unterwegs» ein Ziel (oder tippt einen Favoriten an), sieht Distanz, Fahrzeit,
+Ankunft und Stau für Auto, Velo oder zu Fuss, wählt die Empfänger und startet mit «Los». Die Route erscheint bei
+den Empfängern auf der Karte. Der Server rechnet die Ankunft alle 3 Minuten neu (nach Verlassen der Route früher) und
+meldet eine Verschiebung ab 5, 10, 15 oder 30 Minuten. Die Fahrt endet am Ziel, mit «Angekommen» oder von Hand.
+Ohne Schlüssel gibt man die Minuten selbst ein. Öffentlichen Verkehr deckt die Berechnung nicht ab.
+
+Einrichten:
+
+1. Auf developer.tomtom.com einen API-Schlüssel erzeugen (Search und Routing).
+2. In der `.env` neben `docker-compose.yml` eintragen: `TOMTOM_API_KEY=dein-schluessel`
+3. In der `docker-compose.yml` unter `server` → `environment` steht (in der aktuellen Fassung schon):
+   `TOMTOM_API_KEY: ${TOMTOM_API_KEY:-}`
+4. `docker compose pull && docker compose up -d`. Im Log steht dann «Routen über TomTom sind eingerichtet».
+
+Der Schlüssel bleibt auf dem Server. TomTom erhält Start, Ziel und während der Fahrt die aktuelle Position, ohne Namen.
+Positionen an TomTom gehen nur bei laufender Route.
 
 ## App-Update
 

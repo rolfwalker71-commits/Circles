@@ -77,7 +77,7 @@ object Notifier {
 
     private fun noticeArt(context: Context, kind: String): Bitmap? {
         val id = when (kind) {
-            "trip" -> R.drawable.notice_trip
+            "trip", "delay" -> R.drawable.notice_trip
             "arrival" -> R.drawable.notice_arrival
             "departure" -> R.drawable.notice_departure
             "checkin" -> R.drawable.notice_checkin
