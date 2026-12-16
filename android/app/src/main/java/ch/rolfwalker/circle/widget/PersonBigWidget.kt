@@ -57,32 +57,40 @@ class PersonBigWidget : GlanceAppWidget() {
                     GlanceModifier.fillMaxSize().clickable(actionStartActivity<MainActivity>()),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Card(context, person, lines, LocalSize.current)
+                    LargePersonCard(context, person, lines, LocalSize.current)
                 }
             }
         }
     }
+}
 
-    @Composable
-    private fun Card(context: Context, person: Member, lines: PersonLines, size: DpSize) {
-        val trip = person.trip
-        val avatar = min(size.width * 0.30f, max(56.dp, size.height - 28.dp))
-        // Type grows with the height: a 4 x 2 card is about 150 dp, a taller one gets more.
-        val big = size.height >= 150.dp
-        val name = if (big) 26 else 22
-        val body = if (big) 18 else 16
-        val small = if (big) 15 else 13
-        Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            WidgetAvatar(context, person, lines, avatar)
-            Column(GlanceModifier.defaultWeight().padding(start = 12.dp)) {
-                Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Line(person.name, name, strong = true, modifier = GlanceModifier.defaultWeight())
-                    lines.battery?.let { BatteryLine(it, lines.batteryLow, body) }
-                }
-                Line(lines.headline, body, strong = true)
-                lines.street?.let { Line(it, small, quiet = true) }
-                if (trip != null) TripLine(tripShort(trip), body)
-                StatusLine(listOfNotNull(lines.status, lines.distance).joinToString(" · "), lines.freshness, small - 2)
+/**
+ * The person in large type, for two rows and, smaller only in the picture, for one. Both person widgets that
+ * are wide use it, so that the type never changes between them.
+ */
+@Composable
+internal fun LargePersonCard(context: Context, person: Member, lines: PersonLines, size: DpSize) {
+    val trip = person.trip
+    val tall = size.height >= 90.dp
+    val avatar = min(size.width * 0.28f, max(44.dp, size.height - 28.dp))
+    val status = listOfNotNull(lines.status, lines.distance).joinToString(" · ")
+    Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        WidgetAvatar(context, person, lines, avatar)
+        Column(GlanceModifier.defaultWeight().padding(start = 12.dp)) {
+            Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Line(person.name, 24, strong = true, modifier = GlanceModifier.defaultWeight())
+                lines.battery?.let { BatteryLine(it, lines.batteryLow, 18) }
+            }
+            if (tall) {
+                Line(lines.headline, 18, strong = true)
+                // A trip takes the place of the street where there is no room for both.
+                if (trip == null || size.height >= 140.dp) lines.street?.let { Line(it, 15, quiet = true) }
+                if (trip != null) TripLine(tripShort(trip), 18)
+                StatusLine(status, lines.freshness, 14)
+            } else if (trip != null) {
+                TripLine(tripShort(trip), 18)
+            } else {
+                Line(lines.headline, 18, strong = true)
             }
         }
     }
