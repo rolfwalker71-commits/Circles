@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -85,6 +86,7 @@ private val grey = ColorMatrix().apply { setSaturation(0f) }
 /** A person as a circle: the picture in the middle, the ring around it shows the battery. */
 @Composable
 fun PersonBadge(member: Member, size: Dp = 52.dp, modifier: Modifier = Modifier) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     val stale = isStale(member)
     val battery = member.position?.battery
     val track = MaterialTheme.colorScheme.outlineVariant
@@ -101,7 +103,18 @@ fun PersonBadge(member: Member, size: Dp = 52.dp, modifier: Modifier = Modifier)
         contentAlignment = Alignment.Center,
     ) {
         val picture = avatars[member.avatar]
-        if (picture != null) {
+        val photo = androidx.compose.runtime.remember(member.id, member.avatar) {
+            AvatarCache.bitmap(context, member)?.asImageBitmap()
+        }
+        if (photo != null) {
+            Image(
+                photo,
+                contentDescription = null,
+                modifier = Modifier.size(size - 10.dp).clip(CircleShape),
+                contentScale = ContentScale.Crop,
+                colorFilter = if (stale) ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix().apply { setToSaturation(0f) }) else null,
+            )
+        } else if (picture != null) {
             Image(
                 painterResource(picture),
                 contentDescription = null,
@@ -138,8 +151,8 @@ fun personMarker(context: Context, member: Member, diameter: Int = 56, ringColor
 
     val radius = center - 8 * density
     val picture = avatars[member.avatar]
-    if (picture != null) {
-        val source = BitmapFactory.decodeResource(context.resources, picture)
+    val source = AvatarCache.bitmap(context, member) ?: picture?.let { BitmapFactory.decodeResource(context.resources, it) }
+    if (source != null) {
         val photo = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         photo.shader = BitmapShader(source, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
             setLocalMatrix(Matrix().apply {

@@ -326,3 +326,39 @@ test("Unterwegs mit Route, Verspätung und Ankunft", async () => {
   delete process.env.TOMTOM_BASE_URL;
   fake.close();
 });
+
+test("Eigenes Bild und Mitglied entfernen", async () => {
+  const headers = { "x-forwarded-for": "198.51.100.8" };
+  const boss = await join("Chefin", "admin", headers);
+  const kid = await join("Kind", "member", headers);
+  const other = await join("Aussen", "member", headers);
+
+  const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(300, 1)]);
+  const put = (token, payload, type = "image/jpeg") =>
+    call("PUT", "/api/me/avatar-image", { ...bearer(token), "content-type": type }, payload);
+  assert.equal((await put(kid.token, Buffer.from("kein Bild".repeat(30)))).statusCode, 400);
+  assert.equal((await put(kid.token, Buffer.alloc(300 * 1024, 0xff))).statusCode, 413);
+  assert.equal((await put(kid.token, jpeg)).statusCode, 204);
+
+  const circle = (await call("GET", "/api/circle", bearer(boss.token))).json();
+  const me = circle.members.find((m) => m.id === kid.memberId);
+  assert.match(me.avatar, /^c\d+$/);
+  const image = await call("GET", `/api/members/${kid.memberId}/avatar`, bearer(boss.token));
+  assert.equal(image.statusCode, 200);
+  assert.equal(image.headers["content-type"], "image/jpeg");
+  assert.deepEqual(image.rawPayload, jpeg);
+  assert.equal((await call("GET", `/api/members/${kid.memberId}/avatar`)).statusCode, 401);
+
+  // A bundled picture replaces the photo.
+  assert.equal((await call("PUT", "/api/me", bearer(kid.token), { avatar: "f2" })).statusCode, 204);
+  assert.equal((await call("GET", `/api/members/${kid.memberId}/avatar`, bearer(boss.token))).statusCode, 404);
+
+  // Removing: only administrators, never oneself.
+  assert.equal((await call("DELETE", `/api/members/${other.memberId}`, bearer(kid.token))).statusCode, 403);
+  assert.equal((await call("DELETE", `/api/members/${boss.memberId}`, bearer(boss.token))).statusCode, 400);
+  assert.equal((await call("DELETE", `/api/members/${kid.memberId}`, bearer(boss.token))).statusCode, 204);
+  assert.equal((await call("DELETE", `/api/members/${kid.memberId}`, bearer(boss.token))).statusCode, 404);
+  assert.equal((await call("GET", "/api/circle", bearer(kid.token))).statusCode, 401);
+  const after = (await call("GET", "/api/circle", bearer(boss.token))).json();
+  assert.ok(!after.members.some((m) => m.id === kid.memberId));
+});

@@ -66,7 +66,7 @@ function button(label, action) {
 }
 
 function face(member) {
-  if (member.avatar) {
+  if (member.avatar && /^[fm][1-9]$/.test(member.avatar)) {
     const image = document.createElement("img");
     image.src = `/admin/avatars/${member.avatar}`;
     image.alt = "";

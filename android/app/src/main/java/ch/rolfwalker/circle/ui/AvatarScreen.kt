@@ -46,6 +46,27 @@ fun AvatarScreen(account: Account, onDone: () -> Unit) {
     var chosen by rememberSaveable { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    // The system picker needs no permission; the picture is scaled to a square here before it is uploaded.
+    val pick = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        if (uri != null) {
+            busy = true
+            error = null
+            scope.launch {
+                try {
+                    Api.uploadAvatar(account, AvatarCache.prepare(context, uri))
+                    onDone()
+                } catch (e: ApiException) {
+                    error = if (e.status == 404 || e.status == 405) "Der Server muss zuerst aktualisiert werden." else e.message
+                } catch (e: java.io.IOException) {
+                    error = e.message ?: "Server nicht erreichbar"
+                }
+                busy = false
+            }
+        }
+    }
     Column(
         Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 24.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -53,6 +74,17 @@ fun AvatarScreen(account: Account, onDone: () -> Unit) {
     ) {
         Text("Wähle dein Bild", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
         Text("So erkennen dich die anderen auf der Karte.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        androidx.compose.material3.OutlinedButton(
+            enabled = !busy,
+            onClick = {
+                pick.launch(
+                    androidx.activity.result.PickVisualMediaRequest(
+                        androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly,
+                    ),
+                )
+            },
+            modifier = Modifier.widthIn(max = 460.dp).fillMaxWidth().height(48.dp),
+        ) { Text("Eigenes Foto wählen") }
         LazyVerticalGrid(
             GridCells.Adaptive(96.dp),
             Modifier.weight(1f).widthIn(max = 520.dp),

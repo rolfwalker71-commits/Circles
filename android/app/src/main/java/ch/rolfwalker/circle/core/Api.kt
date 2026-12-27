@@ -148,6 +148,33 @@ object Api {
         call("${account.server}/api/me", account.token, body, "PUT")
     }
 
+    /** Uploads an own photo (JPEG, already scaled). */
+    suspend fun uploadAvatar(account: Account, jpeg: ByteArray) = withContext(Dispatchers.IO) {
+        val request = Request.Builder().url("${account.server}/api/me/avatar-image")
+            .header("Authorization", "Bearer ${account.token}")
+            .put(jpeg.toRequestBody("image/jpeg".toMediaType())).build()
+        client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) {
+                val body = runCatching { json.decodeFromString<ErrorBody>(response.body.string()) }.getOrNull()
+                throw ApiException(response.code, errorText(response.code, body?.error, body?.message))
+            }
+        }
+    }
+
+    suspend fun avatarImage(account: Account, memberId: Int): ByteArray = withContext(Dispatchers.IO) {
+        val request = Request.Builder().url("${account.server}/api/members/$memberId/avatar")
+            .header("Authorization", "Bearer ${account.token}").build()
+        client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) throw ApiException(response.code, "Kein Bild")
+            response.body.bytes()
+        }
+    }
+
+    /** Administrators only: removes a person with devices and history. */
+    suspend fun removeMember(account: Account, memberId: Int) {
+        call("${account.server}/api/members/$memberId", account.token, method = "DELETE")
+    }
+
     /** Creates the place (id 0) or changes an existing one. */
     suspend fun savePlace(account: Account, place: Place) {
         val body = json.encodeToString(PlaceBody(place.name, place.icon, place.lat, place.lon, place.radius))

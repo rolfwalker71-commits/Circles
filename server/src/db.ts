@@ -108,6 +108,12 @@ const migrations: string[] = [
     ADD COLUMN trip_notified_eta timestamptz, ADD COLUMN trip_route jsonb, ADD COLUMN trip_metres int,
     ADD COLUMN trip_delay int, ADD COLUMN trip_routed_at timestamptz;
   `,
+  `
+  CREATE TABLE member_avatar (
+    member_id int PRIMARY KEY REFERENCES member ON DELETE CASCADE,
+    image bytea NOT NULL
+  );
+  `,
 ];
 
 export async function migrate(circleName: string): Promise<void> {

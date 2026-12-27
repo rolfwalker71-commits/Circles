@@ -193,6 +193,7 @@ private fun PersonCard(
     var recent by remember(member.id) { mutableStateOf<Recent?>(null) }
     var historyProblem by remember(member.id) { mutableStateOf<String?>(null) }
     var resolved by remember { mutableIntStateOf(0) }
+    var confirmRemove by remember { mutableStateOf(false) }
 
     LaunchedEffect(member.position?.lat, member.position?.lon) {
         Addresses.resolve(context, state)
@@ -222,6 +223,7 @@ private fun PersonCard(
     val paused = member.pausedUntil?.let(Format::parse)?.isAfter(Instant.now()) == true
 
     fun toast(text: String) = Toast.makeText(context, text, Toast.LENGTH_LONG).show()
+    if (confirmRemove) RemoveDialog(account, member, ::toast) { confirmRemove = false }
 
     val shown = facts.associate { it.label to it.value }
     // The battery joins the freshness line; everything else is in the list below the card.
@@ -278,8 +280,37 @@ private fun PersonCard(
             historyProblem?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            if (account.role == "admin" && !isMe) {
+                androidx.compose.material3.TextButton(onClick = { confirmRemove = true }) {
+                    Text("Aus dem Kreis entfernen", color = MaterialTheme.colorScheme.error)
+                }
+            }
         }
     }
+}
+
+/** Asks before a person is removed; the server then ends tracking and deletes devices and history. */
+@Composable
+private fun RemoveDialog(account: Account, member: Member, toast: (String) -> Unit, onClose: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text("${member.name} entfernen?") },
+        text = {
+            Text("Die Ortung von ${member.name} endet sofort. Geräte, Verlauf und Standorte werden auf dem Server gelöscht. Zum Wiederbeitreten braucht es eine neue Einladung. Das lässt sich nicht rückgängig machen.")
+        },
+        confirmButton = {
+            androidx.compose.material3.TextButton(onClick = {
+                onClose()
+                scope.launch {
+                    runCatching { Api.removeMember(account, member.id) }
+                        .onSuccess { toast("${member.name} wurde entfernt.") }
+                        .onFailure { toast(it.localizedMessage ?: "Server nicht erreichbar") }
+                }
+            }) { Text("Entfernen", color = MaterialTheme.colorScheme.error) }
+        },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onClose) { Text("Abbrechen") } },
+    )
 }
 
 /** " · 12 km · 5 min Stau" for a routed trip. */

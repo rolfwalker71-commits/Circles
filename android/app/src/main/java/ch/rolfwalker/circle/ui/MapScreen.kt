@@ -165,6 +165,7 @@ fun MapScreen(
                 while (true) {
                     try {
                         val loaded = Api.circle(account)
+                        AvatarCache.sync(context, account, loaded.members)
                         state = loaded
                         loadedAt = Instant.now()
                         error = null

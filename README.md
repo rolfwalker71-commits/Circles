@@ -177,7 +177,10 @@ docker compose start server
 | `PUT /api/me/pause` | `Bearer` | `{minutes}` (0 beendet, höchstens 1440) |
 | `PUT /api/me/push` | `Bearer` | `{token}` für Firebase |
 | `PUT /api/places/:id/subscriptions` | `Bearer` | `{watch: [{memberId, arrival, departure}]}` |
-| `PUT /api/me` | `Bearer` | `{avatar}`: `f1`–`f9`, `m1`–`m9` oder `null` |
+| `PUT /api/me` | `Bearer` | `{avatar}`: `f1`–`f9`, `m1`–`m9` oder `null` (ersetzt ein eigenes Foto) |
+| `PUT /api/me/avatar-image` | `Bearer` | Eigenes Foto: roher JPEG-Body (`image/jpeg`, höchstens 200 KB, die App skaliert auf 256 × 256) |
+| `GET /api/members/:id/avatar` | `Bearer` | Foto eines Mitglieds (Wert `c<Zahl>` in `avatar`) |
+| `DELETE /api/members/:id` | `Bearer`, nur Verwalter | Entfernt ein Mitglied samt Geräten und Verlauf; nicht sich selbst |
 | `POST /api/places` | `Bearer` | `{name, icon, lat, lon, radius?}` (Radius 50–2000 m) |
 | `PUT`, `DELETE /api/places/:id` | `Bearer` | Favorit ändern oder löschen |
 | `POST /api/positions` | `Bearer` | `{positions: [{time, lat, lon, accuracy, speed?, battery?, charging?}]}` |

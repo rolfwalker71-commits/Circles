@@ -3,6 +3,7 @@ import websocket from "@fastify/websocket";
 import Fastify from "fastify";
 import type { Config } from "./config.js";
 import { pool } from "./db.js";
+import { avatarRoutes } from "./avatars.js";
 import { eventRoutes, setPusher } from "./events.js";
 import { historyRoutes } from "./history.js";
 import type { Pusher } from "./push.js";
@@ -45,5 +46,6 @@ export async function buildApp(config: Config, pusher?: Pusher) {
   await app.register(eventRoutes);
   await app.register(historyRoutes);
   await app.register(tripRoutes);
+  await app.register(avatarRoutes);
   return app;
 }

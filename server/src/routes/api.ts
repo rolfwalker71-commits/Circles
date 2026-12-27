@@ -130,6 +130,8 @@ export function apiRoutes(config: Config) {
       async (request, reply) => {
         const { memberId, circleId } = request.session;
         await pool.query("UPDATE member SET avatar = $2 WHERE id = $1", [memberId, request.body.avatar]);
+        // A bundled picture or the initials replace an own photo.
+        await pool.query("DELETE FROM member_avatar WHERE member_id = $1", [memberId]);
         broadcast(circleId, { type: "members" });
         return reply.code(204).send();
       },

@@ -28,6 +28,7 @@ import androidx.glance.text.TextStyle
 import ch.rolfwalker.circle.CircleApp
 import ch.rolfwalker.circle.circle
 import ch.rolfwalker.circle.core.Api
+import ch.rolfwalker.circle.ui.AvatarCache
 import ch.rolfwalker.circle.core.CircleState
 import ch.rolfwalker.circle.core.Format
 import ch.rolfwalker.circle.ui.MainActivity
@@ -105,7 +106,10 @@ object Widgets {
         val account = context.circle.session.account.value
         if (account == null || !(inUse(context) || WatchSync.connected(context))) return
         // Offline the widgets keep showing the old state together with its time.
-        runCatching { Api.circle(account) }.onSuccess { publish(context, it) }
+        runCatching { Api.circle(account) }.onSuccess {
+            AvatarCache.sync(context, account, it.members)
+            publish(context, it)
+        }
     }
 
     /** For a widget about to be drawn. Freshly placed ones have nothing stored yet and fetch it here. */
@@ -115,7 +119,10 @@ object Widgets {
         val account = app.session.account.value
         if (account != null && app.session.circleCache == null) {
             // No redraw from here: the caller is drawing right now.
-            runCatching { Api.circle(account) }.onSuccess { store(app, it) }
+            runCatching { Api.circle(account) }.onSuccess {
+                AvatarCache.sync(context, account, it.members)
+                store(app, it)
+            }
         }
         read(app).circle?.let { Addresses.resolve(app, it) }
         snapshot.value = read(app)
