@@ -90,6 +90,35 @@ private fun Circle() {
         return
     }
 
+    // "trip" and "pause" are small lists of their own; back returns to the main list.
+    var screen by remember { mutableStateOf<String?>(null) }
+    BackHandler(enabled = screen != null) { screen = null }
+    val paused = (state?.pausedUntil ?: 0L) > now
+    if (screen != null) {
+        val choices: List<Pair<String, String>> = when (screen) {
+            "trip" -> state?.places.orEmpty().map { "Nach ${it.name}" to WatchPaths.TRIP + it.id } +
+                listOfNotNull(state?.trip?.let { "Unterwegs beenden" to WatchPaths.TRIP_END })
+            else -> listOf("1 Stunde" to WatchPaths.PAUSE + 60, "4 Stunden" to WatchPaths.PAUSE + 240, "8 Stunden" to WatchPaths.PAUSE + 480)
+        }
+        val choiceList = rememberTransformingLazyColumnState()
+        ScreenScaffold(scrollState = choiceList) { padding ->
+            TransformingLazyColumn(state = choiceList, contentPadding = padding) {
+                item { ListHeader { Text(if (screen == "trip") "Unterwegs" else "Pause") } }
+                message?.let { item { Text(it, Modifier.fillMaxWidth(), textAlign = TextAlign.Center) } }
+                if (choices.isEmpty()) {
+                    item { Text("Lege am Handy Favoriten an", Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }
+                }
+                items(choices, key = { it.second }) { (label, action) ->
+                    FilledTonalButton(
+                        onClick = { screen = null; send(action, "Erledigt") },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text(label) }
+                }
+            }
+        }
+        return
+    }
+
     val list = rememberTransformingLazyColumnState()
     val me = state?.people?.firstOrNull { it.id == state?.me }
     ScreenScaffold(scrollState = list) { padding ->
@@ -106,6 +135,18 @@ private fun Circle() {
                     onClick = { send(WatchPaths.CHECKIN, "Alle wissen es") },
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text("Angekommen") }
+            }
+            item {
+                FilledTonalButton(
+                    onClick = { screen = "trip" },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text(state?.trip?.let { "Unterwegs: $it" } ?: "Unterwegs") }
+            }
+            item {
+                FilledTonalButton(
+                    onClick = { if (paused) send(WatchPaths.PAUSE + 0, "Ortung läuft weiter") else screen = "pause" },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text(if (paused) "Weiter" else "Pause") }
             }
             item {
                 Button(

@@ -10,7 +10,21 @@ import kotlinx.serialization.Serializable
 
 /** What the phone hands to the watch. Compiled into both apps. */
 @Serializable
-data class WatchState(val name: String, val me: Int, val at: Long, val people: List<WatchPerson>)
+data class WatchState(
+    val name: String,
+    val me: Int,
+    val at: Long,
+    val people: List<WatchPerson>,
+    /** Favourite places, so that the watch can announce a trip to one of them. */
+    val places: List<WatchPlace> = emptyList(),
+    /** End of the own pause in epoch milliseconds, null if not paused. */
+    val pausedUntil: Long? = null,
+    /** Destination of the own announced trip, null if none. */
+    val trip: String? = null,
+)
+
+@Serializable
+data class WatchPlace(val id: Int, val name: String)
 
 @Serializable
 data class WatchPerson(
@@ -34,6 +48,11 @@ object WatchPaths {
     const val CHECKIN = "checkin"
     const val SOS = "sos"
     const val REFRESH = "refresh"
+    /** "pause:<minutes>" starts a pause, "pause:0" ends it. */
+    const val PAUSE = "pause:"
+    /** "trip:<placeId>" announces a trip by car to a favourite, [TRIP_END] ends it. */
+    const val TRIP = "trip:"
+    const val TRIP_END = "trip:end"
     const val OK = "ok"
 }
 

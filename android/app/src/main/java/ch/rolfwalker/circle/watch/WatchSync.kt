@@ -8,6 +8,10 @@ import ch.rolfwalker.circle.core.Format
 import ch.rolfwalker.circle.core.placeAt
 import ch.rolfwalker.circle.shared.WatchPaths
 import ch.rolfwalker.circle.shared.WatchPerson
+import ch.rolfwalker.circle.shared.WatchPlace
+import ch.rolfwalker.circle.core.LatLon
+import ch.rolfwalker.circle.core.TripRequest
+import ch.rolfwalker.circle.ui.applyPause
 import ch.rolfwalker.circle.shared.WatchState
 import ch.rolfwalker.circle.tracking.here
 import ch.rolfwalker.circle.widget.Addresses
@@ -41,7 +45,7 @@ object WatchSync {
         circle.name,
         circle.me,
         now.toEpochMilli(),
-        circle.members.map { member ->
+        people = circle.members.map { member ->
             val paused = member.pausedUntil?.let(Format::parse)?.isAfter(now) == true
             val position = member.position
             WatchPerson(
@@ -56,6 +60,10 @@ object WatchSync {
                 paused = paused,
             )
         },
+        places = circle.places.map { WatchPlace(it.id, it.name) },
+        pausedUntil = circle.members.firstOrNull { it.id == circle.me }?.pausedUntil
+            ?.let(Format::parse)?.takeIf { it.isAfter(now) }?.toEpochMilli(),
+        trip = circle.members.firstOrNull { it.id == circle.me }?.trip?.to,
     )
 
     fun send(context: Context, circle: CircleState) {
@@ -81,6 +89,24 @@ class WatchListener : WearableListenerService() {
             } else {
                 runCatching {
                     if (action == WatchPaths.CHECKIN || action == WatchPaths.SOS) Api.report(account, action, here(app))
+                    if (action.startsWith(WatchPaths.PAUSE)) {
+                        applyPause(app, account, action.removePrefix(WatchPaths.PAUSE).toInt())
+                    }
+                    if (action == WatchPaths.TRIP_END) Api.endTrip(account)
+                    else if (action.startsWith(WatchPaths.TRIP)) {
+                        val place = Api.circle(account).places.first { it.id == action.removePrefix(WatchPaths.TRIP).toInt() }
+                        val start = here(app)
+                        Api.startTrip(
+                            account,
+                            TripRequest(
+                                to = place.name,
+                                alertMinutes = 10,
+                                destination = LatLon(place.lat, place.lon),
+                                from = start?.let { LatLon(it.lat, it.lon) },
+                                mode = "car",
+                            ),
+                        )
+                    }
                     // The watch gets the newest state in any case.
                     val loaded = Api.circle(account)
                     Widgets.publish(app, loaded)

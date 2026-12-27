@@ -128,6 +128,8 @@ object Notifier {
             .setAutoCancel(true)
             // The second post with the map must not ring again.
             .setOnlyAlertOnce(true)
+            // On a paired watch the tap opens the map on the phone.
+            .extend(NotificationCompat.WearableExtender().setHintContentIntentLaunchesActivity(true))
         if (lat != null && lon != null) {
             val geo = Intent(Intent.ACTION_VIEW, Uri.parse("geo:$lat,$lon?q=$lat,$lon(${Uri.encode(event.memberName)})"))
             builder.addAction(0, "In Karten öffnen", PendingIntent.getActivity(context, event.id, geo, PendingIntent.FLAG_IMMUTABLE))
