@@ -277,6 +277,11 @@ fun MapScreen(
     // Height of the strip, the card and the buttons, which differs with the font size. Only grows, so
     // that the sheet does not move while swiping.
     var summary by rememberSaveable { mutableIntStateOf(0) }
+    val choosePerson: (Int) -> Unit = { index ->
+        swiped = true
+        scope.launch { pager.scrollToPage(index) }
+        people.getOrNull(index)?.position?.let { show(it.lat, it.lon) }
+    }
     val panel: @Composable (Modifier) -> Unit = { modifier ->
         LazyColumn(modifier, contentPadding = PaddingValues(bottom = 8.dp)) {
             item {
@@ -298,8 +303,17 @@ fun MapScreen(
                         }
                     }
                     if (tab == 0) {
-                        if (loadedState != null) PersonPager(account, loadedState, people, pager, tick) { history = it.id }
+                        if (loadedState != null) {
+                            PersonStrip(people, pager.currentPage, account.memberId, choosePerson)
+                            PersonPager(account, loadedState, people, pager, tick) { history = it.id }
+                        }
                         val me = members.firstOrNull { it.id == account.memberId }
+                        Text(
+                            "Für dich",
+                            Modifier.padding(start = 16.dp),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                         ActionRow(account, Format.millis(me?.pausedUntil), me?.trip, places, members.filter { it.id != me?.id }, state?.routing == true) { messages.trySend(LiveMessage("members")) }
                     }
                 }
@@ -307,11 +321,7 @@ fun MapScreen(
             val circleState = state
             if (tab == 0 && circleState != null) {
                 item {
-                    PeopleList(people, circleState, account.memberId, pager.currentPage, tick) { index ->
-                        swiped = true
-                        scope.launch { pager.scrollToPage(index) }
-                        people[index].position?.let { show(it.lat, it.lon) }
-                    }
+                    PeopleList(account, people, circleState, account.memberId, pager.currentPage, tick, choosePerson)
                 }
             }
             if (tab == 1) {

@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package ch.rolfwalker.circle.ui
 
 import android.widget.Toast
@@ -22,6 +24,23 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.filled.BatteryStd
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PersonRemove
+import androidx.compose.material.icons.filled.Place
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -57,6 +76,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -83,7 +103,7 @@ import kotlinx.coroutines.launch
  * A tap chooses the person, the map follows.
  */
 @Composable
-fun PeopleList(members: List<Member>, state: CircleState, me: Int, selected: Int, tick: Int, onSelect: (Int) -> Unit) {
+fun PeopleList(account: Account, members: List<Member>, state: CircleState, me: Int, selected: Int, tick: Int, onSelect: (Int) -> Unit) {
     val self = state.members.firstOrNull { it.id == me }
     val context = LocalContext.current
     // The closed sheet reaches a little below the card: keep the list out of that strip.
@@ -102,8 +122,16 @@ fun PeopleList(members: List<Member>, state: CircleState, me: Int, selected: Int
                 personLines(member, state.places, self, member.position?.let { Addresses.of(context, it) })
             }
             val chosen = index == selected
+            val canRoute = member.id != me && member.position != null
+            val canRemove = account.role == "admin" && member.id != me
+            val haptic = LocalHapticFeedback.current
+            PersonMenuHost(account, member, canRoute, canRemove) { open ->
             Surface(
-                onClick = { onSelect(index) },
+                Modifier.clip(MaterialTheme.shapes.medium).combinedClickable(
+                    onClick = { onSelect(index) },
+                    onLongClick = if (canRoute || canRemove) ({ haptic.performHapticFeedback(HapticFeedbackType.LongPress); open() }) else null,
+                    onLongClickLabel = "Mehr",
+                ),
                 shape = MaterialTheme.shapes.medium,
                 color = if (chosen) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
             ) {
@@ -140,6 +168,95 @@ fun PeopleList(members: List<Member>, state: CircleState, me: Int, selected: Int
                     }
                 }
             }
+            }
+        }
+    }
+}
+
+/** A row of the people in the circle; the chosen one is marked. A tap chooses, the card below follows. */
+@Composable
+fun PersonStrip(members: List<Member>, selected: Int, me: Int, onSelect: (Int) -> Unit) {
+    val listState = rememberLazyListState()
+    LaunchedEffect(selected, members.size) {
+        if (members.isNotEmpty()) listState.animateScrollToItem(selected.coerceIn(0, members.lastIndex))
+    }
+    LazyRow(
+        state = listState,
+        contentPadding = PaddingValues(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        itemsIndexed(members, key = { _, member -> member.id }) { index, member ->
+            val chosen = index == selected
+            val shape = RoundedCornerShape(16.dp)
+            Column(
+                Modifier.width(68.dp).clip(shape)
+                    .background(if (chosen) MaterialTheme.colorScheme.primaryContainer else Color.Transparent, shape)
+                    .clickable { onSelect(index) }
+                    .padding(vertical = 6.dp)
+                    .semantics { this.selected = chosen; role = Role.Tab },
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                PersonBadge(member, 48.dp)
+                Text(
+                    if (member.id == me) "Du" else member.name,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = if (chosen) FontWeight.Bold else FontWeight.Normal,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Wraps a person's card or row with the menu that opens on a long press or from the three dots: route and,
+ * for administrators, removing the person (after a question).
+ */
+@Composable
+private fun PersonMenuHost(
+    account: Account,
+    member: Member,
+    canRoute: Boolean,
+    canRemove: Boolean,
+    content: @Composable (open: () -> Unit) -> Unit,
+) {
+    val context = LocalContext.current
+    var menu by remember { mutableStateOf(false) }
+    var confirm by remember { mutableStateOf(false) }
+    Box {
+        content { menu = true }
+        // A zero-size anchor at the top right, so that the menu opens next to the three dots.
+        Box(Modifier.align(Alignment.TopEnd).padding(top = 52.dp, end = 20.dp)) {
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            val position = member.position
+            if (canRoute && position != null) {
+                DropdownMenuItem(
+                    text = { Text("Route dorthin") },
+                    leadingIcon = { Icon(Icons.Default.Directions, null) },
+                    onClick = {
+                        menu = false
+                        navigate(context, position.lat, position.lon, member.name)
+                    },
+                )
+            }
+            if (canRoute && canRemove) HorizontalDivider()
+            if (canRemove) {
+                DropdownMenuItem(
+                    text = { Text("Entfernen", color = MaterialTheme.colorScheme.error) },
+                    leadingIcon = { Icon(Icons.Default.PersonRemove, null, tint = MaterialTheme.colorScheme.error) },
+                    onClick = {
+                        menu = false
+                        confirm = true
+                    },
+                )
+            }
+        }
+        }
+        if (confirm) {
+            RemoveDialog(account, member, { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }) { confirm = false }
         }
     }
 }
@@ -193,7 +310,6 @@ private fun PersonCard(
     var recent by remember(member.id) { mutableStateOf<Recent?>(null) }
     var historyProblem by remember(member.id) { mutableStateOf<String?>(null) }
     var resolved by remember { mutableIntStateOf(0) }
-    var confirmRemove by remember { mutableStateOf(false) }
 
     LaunchedEffect(member.position?.lat, member.position?.lon) {
         Addresses.resolve(context, state)
@@ -223,69 +339,104 @@ private fun PersonCard(
     val paused = member.pausedUntil?.let(Format::parse)?.isAfter(Instant.now()) == true
 
     fun toast(text: String) = Toast.makeText(context, text, Toast.LENGTH_LONG).show()
-    if (confirmRemove) RemoveDialog(account, member, ::toast) { confirmRemove = false }
 
     val shown = facts.associate { it.label to it.value }
-    // The battery joins the freshness line; everything else is in the list below the card.
-    val more = shown["Akku"]?.let { "Akku $it" }.orEmpty()
+    val headline = shown["Dort seit"]?.takeIf { !paused }?.let { "${lines.headline} · seit $it" } ?: lines.headline
+    val canRoute = !isMe && position != null && !paused
+    val canRemove = account.role == "admin" && !isMe
+    val haptic = LocalHapticFeedback.current
 
-    Surface(
-        Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainer,
-    ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                PersonBadge(member, 48.dp)
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        if (isMe) "${member.name} (du)" else member.name,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Text(lines.headline, style = MaterialTheme.typography.bodyMedium)
-                    lines.street?.let {
-                        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    PersonMenuHost(account, member, canRoute, canRemove) { open ->
+        Surface(
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp).clip(MaterialTheme.shapes.large).pointerInput(canRoute, canRemove) {
+                detectTapGestures(onLongPress = {
+                    if (canRoute || canRemove) {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        open()
                     }
-                }
-            }
-            member.trip?.let { TripBanner(it, tick) }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Box(Modifier.weight(1f)) {
-                    if (position != null && !paused) {
-                        FreshnessLine(Format.parse(position.time), tick, more)
-                    } else if (paused) {
-                        Text(lines.status, style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-                if (!isMe && position != null && !paused) {
-                    CardAction(Icons.Default.Directions, "Route") { navigate(context, position.lat, position.lon, member.name) }
-                }
-                CardAction(Icons.Default.Timeline, "Verlauf", onHistory)
-                if (!isMe) {
-                    CardAction(Icons.Default.MyLocation, "Orten") {
-                        scope.launch {
-                            runCatching { Api.locate(account, member.id) }
-                                .onSuccess {
-                                    toast(
-                                        if (it > 0) "Angefragt. Die Position von ${member.name} kommt gleich."
-                                        else "Das Handy von ${member.name} lässt sich gerade nicht wecken.",
-                                    )
-                                }
-                                .onFailure { toast(it.localizedMessage ?: "Server nicht erreichbar") }
+                })
+            },
+            shape = MaterialTheme.shapes.large,
+            color = MaterialTheme.colorScheme.surfaceContainer,
+        ) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    PersonBadge(member, 52.dp)
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            if (isMe) "${member.name} (du)" else member.name,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(headline, style = MaterialTheme.typography.bodyMedium)
+                        lines.street?.let {
+                            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
+                    if (canRoute || canRemove) {
+                        IconButton(onClick = open, Modifier.size(40.dp)) { Icon(Icons.Default.MoreVert, "Mehr") }
+                    }
                 }
-            }
-            historyProblem?.let {
-                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            if (account.role == "admin" && !isMe) {
-                androidx.compose.material3.TextButton(onClick = { confirmRemove = true }) {
-                    Text("Aus dem Kreis entfernen", color = MaterialTheme.colorScheme.error)
+                member.trip?.let { TripBanner(it, tick) }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (position != null && !paused) {
+                        Chip { FreshnessLine(Format.parse(position.time), tick) }
+                    } else if (paused) {
+                        Chip { Text(lines.status, style = MaterialTheme.typography.bodySmall) }
+                    }
+                    shown["Akku"]?.let { Chip { ChipText(Icons.Default.BatteryStd, it) } }
+                    shown["Von dir entfernt"]?.let { Chip { ChipText(Icons.Default.Place, it) } }
+                    shown["Tempo"]?.let { Chip { ChipText(Icons.Default.Speed, it) } }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (!isMe) {
+                        Button(
+                            onClick = {
+                                scope.launch {
+                                    runCatching { Api.locate(account, member.id) }
+                                        .onSuccess {
+                                            toast(
+                                                if (it > 0) "Angefragt. Die Position von ${member.name} kommt gleich."
+                                                else "Das Handy von ${member.name} lässt sich gerade nicht wecken.",
+                                            )
+                                        }
+                                        .onFailure { toast(it.localizedMessage ?: "Server nicht erreichbar") }
+                                }
+                            },
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Icon(Icons.Default.MyLocation, null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Orten")
+                        }
+                    }
+                    FilledTonalButton(onClick = onHistory, modifier = Modifier.weight(1f)) {
+                        Icon(Icons.Default.Timeline, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Verlauf")
+                    }
+                }
+                historyProblem?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
+    }
+}
+
+/** A small rounded tag for one fact about a person. */
+@Composable
+private fun Chip(content: @Composable () -> Unit) {
+    Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        Box(Modifier.padding(horizontal = 10.dp, vertical = 5.dp)) { content() }
+    }
+}
+
+@Composable
+private fun ChipText(icon: ImageVector, text: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Icon(icon, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(text, style = MaterialTheme.typography.bodySmall)
     }
 }
 
@@ -337,10 +488,4 @@ private fun TripBanner(trip: Trip, tick: Int) {
             )
         }
     }
-}
-
-/** A round tonal icon button; the word is its description for screen readers. */
-@Composable
-private fun CardAction(icon: ImageVector, label: String, onClick: () -> Unit) {
-    FilledTonalIconButton(onClick = onClick) { Icon(icon, label, Modifier.size(20.dp)) }
 }
