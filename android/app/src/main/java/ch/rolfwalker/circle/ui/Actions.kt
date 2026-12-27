@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -250,11 +252,24 @@ fun SubscriptionDialog(
                 others.forEach { member ->
                     val (arrival, departure) = chosen[member.id] ?: (false to false)
                     Text(member.name, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(arrival, { chosen[member.id] = it to departure })
-                        Text("Ankunft")
-                        Checkbox(departure, { chosen[member.id] = arrival to it }, Modifier.padding(start = 12.dp))
-                        Text("Abfahrt")
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        // The whole label is the target, not only the small box.
+                        Row(
+                            Modifier.weight(1f).heightIn(min = 48.dp)
+                                .toggleable(arrival, role = Role.Checkbox) { chosen[member.id] = it to departure },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Checkbox(arrival, null)
+                            Text("Ankunft", Modifier.padding(start = 8.dp))
+                        }
+                        Row(
+                            Modifier.weight(1f).heightIn(min = 48.dp)
+                                .toggleable(departure, role = Role.Checkbox) { chosen[member.id] = arrival to it },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Checkbox(departure, null)
+                            Text("Abfahrt", Modifier.padding(start = 8.dp))
+                        }
                     }
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
