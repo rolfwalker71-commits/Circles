@@ -37,7 +37,7 @@ class PersonWideWidget : GlanceAppWidget() {
     private fun Content(context: Context) {
         val snapshot by Widgets.snapshot.collectAsState()
         val chosen = currentState<Preferences>()[PersonWidget.member]
-        WidgetFrame(10) {
+        WidgetFrame(8) {
             val circle = snapshot.circle
             val person = circle?.members?.firstOrNull { it.id == chosen }
             if (!snapshot.loggedIn) {

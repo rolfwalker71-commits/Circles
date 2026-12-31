@@ -23,7 +23,9 @@ import androidx.glance.layout.Alignment
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.fillMaxSize
+import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxWidth
+import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import ch.rolfwalker.circle.core.Member
 import ch.rolfwalker.circle.core.PersonLines
@@ -43,7 +45,7 @@ class PersonBigWidget : GlanceAppWidget() {
     private fun Content(context: Context) {
         val snapshot by Widgets.snapshot.collectAsState()
         val chosen = currentState<Preferences>()[PersonWidget.member]
-        WidgetFrame(10) {
+        WidgetFrame(8) {
             val circle = snapshot.circle
             val person = circle?.members?.firstOrNull { it.id == chosen }
             if (!snapshot.loggedIn) {
@@ -72,25 +74,35 @@ class PersonBigWidget : GlanceAppWidget() {
 internal fun LargePersonCard(context: Context, person: Member, lines: PersonLines, size: DpSize) {
     val trip = person.trip
     val tall = size.height >= 90.dp
-    val avatar = min(size.width * 0.28f, max(44.dp, size.height - 28.dp))
+    // The picture takes the height the frame leaves, so that nothing is empty above and below.
+    val avatar = min(min(size.width * 0.26f, 96.dp), max(44.dp, size.height - 16.dp))
     val status = listOfNotNull(lines.status, lines.distance).joinToString(" · ")
+    val gap = if (size.height >= 110.dp) 4.dp else 2.dp
     Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         WidgetAvatar(context, person, lines, avatar)
         Column(GlanceModifier.defaultWeight().padding(start = 12.dp)) {
             Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Line(person.name, 24, strong = true, modifier = GlanceModifier.defaultWeight())
-                lines.battery?.let { BatteryLine(it, lines.batteryLow, 18) }
+                Line(person.name, if (tall) 20 else 18, strong = true, modifier = GlanceModifier.defaultWeight())
+                lines.battery?.let { BatteryLine(it, lines.batteryLow, if (tall) 15 else 14) }
             }
             if (tall) {
-                Line(lines.headline, 18, strong = true)
+                Spacer(GlanceModifier.height(gap))
+                Line(lines.headline, 17, strong = true)
                 // A trip takes the place of the street where there is no room for both.
-                if (trip == null || size.height >= 140.dp) lines.street?.let { Line(it, 15, quiet = true) }
-                if (trip != null) TripLine(tripShort(trip), 18)
+                if (trip == null || size.height >= 140.dp) lines.street?.let {
+                    Spacer(GlanceModifier.height(gap))
+                    Line(it, 15, quiet = true, maxLines = if (size.height >= 120.dp) 2 else 1)
+                }
+                if (trip != null) {
+                    Spacer(GlanceModifier.height(gap))
+                    TripLine(tripShort(trip), 17)
+                }
+                Spacer(GlanceModifier.height(gap))
                 StatusLine(status, lines.freshness, 14)
             } else if (trip != null) {
-                TripLine(tripShort(trip), 18)
+                TripLine(tripShort(trip), 16)
             } else {
-                Line(lines.headline, 18, strong = true)
+                Line(listOfNotNull(lines.headline, lines.distance).joinToString(" · "), 16, strong = true)
             }
         }
     }

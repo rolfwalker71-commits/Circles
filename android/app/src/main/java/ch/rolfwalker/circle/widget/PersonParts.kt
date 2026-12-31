@@ -68,11 +68,11 @@ fun TripLine(text: String, size: Int = 12) {
 }
 
 @Composable
-fun Line(text: String, size: Int = 12, strong: Boolean = false, quiet: Boolean = false, modifier: GlanceModifier = GlanceModifier) {
+fun Line(text: String, size: Int = 12, strong: Boolean = false, quiet: Boolean = false, modifier: GlanceModifier = GlanceModifier, maxLines: Int = 1) {
     Text(
         text,
         modifier = modifier,
-        maxLines = 1,
+        maxLines = maxLines,
         style = TextStyle(
             color = if (quiet) GlanceTheme.colors.onSurfaceVariant else GlanceTheme.colors.onSurface,
             fontSize = size.sp,
